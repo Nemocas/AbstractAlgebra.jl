@@ -4365,6 +4365,28 @@ end
 
    @test sprint(show, matrix(ZZ, [3 1 2; 2 0 1])) == "[3 1 2; 2 0 1]"
 
+   # printing zeros as dots is opt-in and affects only the REPL printing
+   @test !is_zero_dots_allowed()
+   with_zero_dots() do
+      @test is_zero_dots_allowed()
+      @test sprint(show, "text/plain", matrix(ZZ, [3 1 2; 2 0 1])) == "[3   1   2]\n[2   .   1]"
+      @test sprint(show, "text/plain", diagonal_matrix(QQ(-1), 2)) ==
+         "[-1//1       .]\n[    .   -1//1]"
+      @test sprint(show, "text/plain", one(matrix_ring(QQ, 2))) == "[1//1      .]\n[   .   1//1]"
+      @test sprint(show, "text/plain", similar(matrix(ZZ, [3 1; 2 0]))) ==
+         "[#undef   #undef]\n[#undef   #undef]"
+      @test sprint(show, matrix(ZZ, [3 1 2; 2 0 1])) == "[3 1 2; 2 0 1]"
+      with_zero_dots(false) do
+         @test sprint(show, "text/plain", matrix(ZZ, [3 1 2; 2 0 1])) == "[3   1   2]\n[2   0   1]"
+      end
+   end
+   @test !is_zero_dots_allowed()
+
+   @test !allow_zero_dots(true; temporary = true)
+   @test sprint(show, "text/plain", identity_matrix(ZZ, 2)) == "[1   .]\n[.   1]"
+   @test allow_zero_dots(false; temporary = true)
+   @test sprint(show, "text/plain", identity_matrix(ZZ, 2)) == "[1   0]\n[0   1]"
+
    R, x = polynomial_ring(ZZ, "x")
 
    @test sprint(show, matrix(R, [-x-1 -x; 2*x+1 -1])) == "[-x-1 -x; 2*x+1 -1]"
