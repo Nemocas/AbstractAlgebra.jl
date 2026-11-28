@@ -732,7 +732,7 @@ function hliftstep_quintic(
   @assert ok
 
   newfac = [f for f in fac]
-  err = a - prod(f for f in newfac)
+  err = a - prod(newfac; init = one(R))
 
   for j in 1:liftdegs[m]
     if iszero(err)
@@ -746,7 +746,7 @@ function hliftstep_quintic(
     for i in 1:r
       newfac[i] += deltas[i]*xalpha^j
     end
-    err = a - prod(f for f in newfac)
+    err = a - prod(newfac; init = one(R))
   end
 
   return (!check || iszero(err)), newfac
@@ -995,7 +995,7 @@ function lcc_kaltofen_step!(
   end
   f = collect(f)
 
-  if t != prod(i for i in f)
+  if t != prod(f; init = one(Kx))
     return false, Af
   end
 
