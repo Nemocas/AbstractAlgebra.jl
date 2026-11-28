@@ -2339,7 +2339,7 @@ function hgcd_recursive(
    a0 = shift_right(a, m)
    b0 = shift_right(b, m)
 
-   A0, B0, R11, R12, R21, R22, Rs = hgcd_recursive(a0, b0)
+   A0, B0, R11, R12, R21, R22, Rs = hgcd_recursive(a0, b0, true)
 
    # the calculation of (ap,bp) = R^-1(A,B) can be optimized using A0 and B0
    #     ap = (R22*a - R12*b)*Rs
@@ -2365,7 +2365,7 @@ function hgcd_recursive(
    c0 = shift_right(c, k)
    d0 = shift_right(d, k)
    @assert degree(c0) == 2*(l - m)
-   C0, D0, S11, S12, S21, S22, Ss = hgcd_recursive(c0, d0)
+   C0, D0, S11, S12, S21, S22, Ss = hgcd_recursive(c0, d0, true)
 
    # (A,B) = Q^-1(a,b) = S^-1(c,d) can be optimized as well
    #     A = (Q22*a - Q12*b)*Qs
