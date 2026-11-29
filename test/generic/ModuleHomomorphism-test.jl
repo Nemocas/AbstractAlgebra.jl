@@ -54,6 +54,36 @@ end
    @test codomain(zhom) == Z4
 end
 
+@testset "Generic.ModuleHomomorphism.comparison" begin
+   M = free_module(ZZ, 1)
+   N, _ = sub(M, [M([ZZ(3)])])
+   Q, _ = quo(M, N)
+
+   # different matrices, same map M -> Q (#2438)
+   f = ModuleHomomorphism(M, Q, matrix(ZZ, 1, 1, [0]))
+   g = ModuleHomomorphism(M, Q, matrix(ZZ, 1, 1, [3]))
+   h = ModuleHomomorphism(M, Q, matrix(ZZ, 1, 1, [1]))
+   @test map(f, gens(M)) == map(g, gens(M))
+   @test f == g
+   @test hash(f) == hash(g)
+   @test f != h
+
+   Z2 = _cyclic_module(2)
+   Z4 = _cyclic_module(4)
+   a = ModuleHomomorphism(Z2, Z4, matrix(ZZ, 1, 1, [2]))
+   b = ModuleHomomorphism(Z2, Z4, matrix(ZZ, 1, 1, [6]))
+   c = ModuleHomomorphism(Z2, Z4, matrix(ZZ, 1, 1, [0]))
+   @test a == b
+   @test hash(a) == hash(b)
+   @test a != c
+
+   F = free_module(ZZ, 2)
+   u = ModuleHomomorphism(F, F, matrix(ZZ, 2, 2, [1, 2, 3, 4]))
+   v = ModuleHomomorphism(F, F, matrix(ZZ, 2, 2, [1, 2, 3, 5]))
+   @test u == ModuleHomomorphism(F, F, matrix(ZZ, 2, 2, [1, 2, 3, 4]))
+   @test u != v
+end
+
 @testset "Generic.ModuleHomomorphism.kernel" begin
    for R in [ZZ, QQ]
       for iter = 1:100

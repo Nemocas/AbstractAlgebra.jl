@@ -72,16 +72,21 @@ end
 #
 ###############################################################################
 
+# The matrix of a homomorphism is not unique when the codomain has relations,
+# so maps are compared and hashed by the images of the generators of the domain
+# (elements of a quotient module are stored reduced).
 function Base.:(==)(a::Union{ModuleHomomorphism, ModuleIsomorphism}, b::Union{ModuleHomomorphism, ModuleIsomorphism})
   domain(a) === domain(b) || return false
   codomain(a) === codomain(b) || return false
-  return matrix(a) == matrix(b)
+  return all(x -> a(x) == b(x), gens(domain(a)))
 end
 
 function Base.hash(a::Union{ModuleHomomorphism, ModuleIsomorphism}, h::UInt)
   h = hash(domain(a), h)
   h = hash(codomain(a), h)
-  h = hash(matrix(a), h)
+  for x in gens(domain(a))
+    h = hash(a(x), h)
+  end
   return h
 end
 
