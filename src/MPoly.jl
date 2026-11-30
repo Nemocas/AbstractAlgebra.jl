@@ -1696,7 +1696,8 @@ end
 
 Return the sequence of subresultants $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable
 (or the variable $v$) of their base ring, truncated to their top $s$ terms (degrees $j$ down to
-$\max(0, j - s + 1)$ for each $S_j$), using Kerber's division-free Bézout matrix algorithm.
+$\max(0, j - s + 1)$ for each $S_j$), using an algorithm due to Kerber based on leading principal
+minors of matrices derived from the hybrid Bézout matrix (see `leading_principal_minors`).
 
 Here $m$ denotes the degree of $g$ in the specified variable, with $\deg(f) \ge \deg(g)$ required
 and $1 \le s \le \max(1, m)$. Unlike `subresultant_prs_kerber`, $f$ and $g$ are not included at
@@ -1767,9 +1768,11 @@ end
     subresultant_prs_kerber(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
 
 Return the subresultant polynomial remainder sequence of $f$ and $g$ in the $i$-th variable (or
-the variable $v$) of their base ring, using an algorithm due to Kerber. This algorithm does not
-perform any divisions in the base ring and is hence preferable for such base rings where divisions
-are costly, e.g., multivariate polynomial rings in many variables. The returned vector starts with
+the variable $v$) of their base ring, using an algorithm due to Kerber. Instead of pseudo-division,
+the subresultant coefficients are obtained as leading principal minors of matrices derived from
+the hybrid Bézout matrix of $f$ and $g$ (see `leading_principal_minors`). This is often
+preferable for base rings with expensive arithmetic, e.g., multivariate polynomial rings in many
+variables, when the degree in the specified variable is moderate. The returned vector starts with
 $f$ and $g$, followed by the complete subresultant chain $S_{m-1}, \dots, S_0$ ordered by decreasing
 subresultant index (which may include defective and identically zero subresultants).
 """
@@ -1806,7 +1809,7 @@ Return the principal subresultant coefficients $\operatorname{sres}_{m-1}(f, g),
 of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their base ring, where $m$ is the
 degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
 is the nominal leading coefficient (coefficient of $x_i^j$) of the $j$-th subresultant $S_j$,
-computed without divisions via the leading principal minors of the hybrid Bézout matrix.
+computed via the leading principal minors of the hybrid Bézout matrix (see `leading_principal_minors`).
 """
 function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
   check_parent(f, g)
