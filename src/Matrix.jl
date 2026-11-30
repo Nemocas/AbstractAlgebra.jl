@@ -3056,32 +3056,55 @@ function minors_iterator_with_position(A::MatElem, k::Int)
   return ((det(A[rows, cols]), rows, cols) for rows in row_indices for cols in col_indices)
 end
 
-# See the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
-# DOI: 10.1080/00207160802460595
-# The following algorithm combines Algorithms 3.1 and 3.2 from that paper
 @doc raw"""
     leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
 
 Return a vector containing the $n$ leading principal minors of the square $n \times n$
 matrix $A$, i.e. the determinants of the top-left $k \times k$ submatrices
-$\det(A[1:k, 1:k])$ for $k = 1, \dots, n$. The computation is performed division-free
-using Berkowitz's algorithm.
+$\det(A[1:k, 1:k])$ for $k = 1, \dots, n$.
+
+Over exact integral domains, Bareiss' fraction-free two-step elimination is used, which
+needs $O(n^3)$ ring operations. Over other rings, or if the elimination fails because of a
+zero leading minor, Berkowitz's division-free algorithm with $O(n^4)$ ring operations is used.
 """
 function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
   check_square(A)
-  n = nrows(A)
   R = base_ring(A)
-
+  n = nrows(A)
   n == 0 && return T[]
+  n == 1 && return T[deepcopy(A[1, 1])]
 
-  minors = Vector{T}(undef, n)
-  minors[1] = deepcopy(A[1, 1])
-  n == 1 && return minors
+  if is_zero_row(A, 1) || is_zero_column(A, 1)
+    return [zero(R) for _ in 1:n]
+  end
 
-  A_mat = Matrix{T}(undef, n, n)
-  for j in 1:n, i in 1:n
+  A_mat = Matrix{T}(undef, n, n) # work on Julia matrix
+  @inbounds for j in 1:n, i in 1:n
     A_mat[i, j] = A[i, j]
   end
+
+  # Bareiss is a Gaussian Elimination-style algorithm that may fail on zero leading minors (in which case it returns
+  # nothing). Moreover, it requires an exact integral domain (exact zero tests and divisions) but runs in $\Theta(n^3)$
+  # ring operations.
+  if is_domain_type(T) && is_exact_type(T)
+    res = _leading_principal_minors_bareiss!(R, A_mat, n)
+    res !== nothing && return res
+
+    @inbounds for j in 2:n, i in 2:n
+      A_mat[i, j] = A[i, j]
+    end
+  end
+
+  # Berkowitz works over any commutative ring with 1 in $\Theta(n^4)$ ring operations and is division-free
+  return _leading_principal_minors_berkowitz(R, A_mat, n)
+end
+
+# See the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
+# DOI: 10.1080/00207160802460595
+# The following algorithm combines Algorithms 3.1 and 3.2 from that paper
+function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
+  minors = Vector{T}(undef, n)
+  minors[1] = deepcopy(A_mat[1, 1])
 
   chi = [zero(R) for _ in 1:n+1]
   next_chi = [zero(R) for _ in 1:n+1]
@@ -3095,7 +3118,7 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
   chi[1] = one(R)
   chi[2] = -A_mat[1, 1]
 
-  for k in 2:n
+  @inbounds for k in 2:n
     r = k - 1
     a_corner = A_mat[k, k]
 
@@ -3108,7 +3131,7 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
       for i in 1:r
         aki = A_mat[k, i]
         vi = v[i]
-        if !iszero(aki) && !iszero(vi)
+        if !is_zero(aki) && !is_zero(vi)
           temp = mul!(temp, aki, vi)
           dot_val = add!(dot_val, temp)
         end
@@ -3121,7 +3144,7 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
           for j in 1:r
             aij = A_mat[i, j]
             vj = v[j]
-            if !iszero(aij) && !iszero(vj)
+            if !is_zero(aij) && !is_zero(vj)
               temp = mul!(temp, aij, vj)
               row_dot = add!(row_dot, temp)
             end
@@ -3146,7 +3169,7 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
       for j in 1:max_j
         ci = c_vec[i - j + 1]
         chij = chi[j]
-        if !iszero(ci) && !iszero(chij)
+        if !is_zero(ci) && !is_zero(chij)
           temp = mul!(temp, ci, chij)
           acc = add!(acc, temp)
         end
@@ -3158,6 +3181,141 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
 
     c_0 = chi[k + 1]
     minors[k] = isodd(k) ? -c_0 : deepcopy(c_0)
+  end
+
+  return minors
+end
+
+# 2-step fraction-free method, see Eq. (12) of the paper
+# "Sylvester's Identity and Multistep Integer-Preserving Gaussian Elimination" by Bareiss, 1968
+# URL: https://api.semanticscholar.org/CorpusID:121403332
+# Its only divisors are the minors M_{k-2}, so it does about half as many exact divisions as the 1-step method.
+function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
+  minors = Vector{T}(undef, n)
+  minors[1] = deepcopy(A_mat[1, 1])
+  prev = one(R) # a_{k-2, k-2}^{(k-3)}
+  prod1 = zero(R)
+  prod2 = zero(R)
+  numerator = zero(R)
+
+  # M_k denotes the k-th leading principal minor of A.
+  # At the start of macro-step k (for k = 2, 4, ...):
+  # A_mat[i, j] = a_{i, j}^{(k - 2)} for i, j >= k - 1,
+  # and prev = a_{k - 2, k - 2}^{(k - 3)} = M_{k - 2} (with M_0 = 1).
+  @inbounds for k in 2:2:n
+    # 1. First pivot p1 = a_{k-1, k-1}^{(k-2)} = M_{k-1}. It is never a divisor, so p1 = 0 is no failure.
+    p1 = A_mat[k - 1, k - 1]
+    if k > 2
+      if is_zero(p1)
+        # Zero row or column shortcut (Sylvester's identity, valid since prev = M_{k-2} != 0)
+        if all(j -> is_zero(A_mat[k - 1, j]), k:n) || all(i -> is_zero(A_mat[i, k - 1]), k:n)
+          for s in (k - 1):n
+            minors[s] = zero(R)
+          end
+          return minors
+        end
+      end
+      minors[k - 1] = p1
+    end
+
+    # 2. Second pivot c0 = a_{k, k}^{(k-1)} = M_k via Eq. (2.12)
+    a_km1_k = A_mat[k - 1, k]
+    a_k_km1 = A_mat[k, k - 1]
+    a_kk = A_mat[k, k]
+
+    # For k == 2 the divisor is M_0 = 1, so the division is skipped and the result must be a fresh object.
+    c0 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, p1, a_kk), mul!(prod2, a_km1_k, a_k_km1))
+    if k > 2
+      c0 = divexact(c0, prev; check = false)
+    end
+    minors[k] = c0
+
+    # 3. Break if k == n (even n finishes here; no trailing block remains)
+    k == n && break
+
+    # c0 = M_k becomes the divisor of the next macro-step (there is none if k + 1 == n)
+    if is_zero(c0) && k + 1 < n
+      # The shortcut below relies on Sylvester's identity with divisor p1 = M_{k-1}
+      is_zero(p1) && return nothing
+      # Check if row k or col k of the reduced active block A^{(k-1)}[k:n, k:n] is zero
+      row_k_zero = all(l -> is_zero(p1 * A_mat[k, l] - a_k_km1 * A_mat[k - 1, l]), (k + 1):n)
+      col_k_zero = all(i -> is_zero(p1 * A_mat[i, k] - A_mat[i, k - 1] * a_km1_k), (k + 1):n)
+      if row_k_zero || col_k_zero
+        for s in k:n
+          minors[s] = zero(R)
+        end
+        return minors
+      end
+      return nothing
+    end
+
+    # 4. Compute row cofactors c_{i1}, c_{i2} and update trailing block A_mat[(k + 1):n, (k + 1):n].
+    #    Row k does not need to be updated because subsequent macro-steps only read indices >= k + 1.
+    for i in (k + 1):n
+      ai_km1 = A_mat[i, k - 1]
+      ai_k = A_mat[i, k]
+
+      if is_zero(ai_km1) && is_zero(ai_k)
+        for j in (k + 1):n
+          aij = A_mat[i, j]
+          if is_zero(aij)
+            A_mat[i, j] = zero(R)
+          else
+            A_mat[i, j] = k == 2 ? aij * c0 : divexact(mul!(prod1, aij, c0), prev; check = false)
+          end
+        end
+      else
+        # ci1 = (a_{k-1, k} * a_{i, k-1} - p1 * a_{i, k}) [/ prev]
+        ci1 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, a_km1_k, ai_km1), mul!(prod2, p1, ai_k))
+        if k > 2
+          ci1 = divexact(ci1, prev; check = false)
+        end
+
+        # ci2 = (a_{k, k-1} * a_{i, k} - a_{k, k} * a_{i, k-1}) [/ prev]
+        ci2 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, a_k_km1, ai_k), mul!(prod2, a_kk, ai_km1))
+        if k > 2
+          ci2 = divexact(ci2, prev; check = false)
+        end
+
+        ci1_zero = is_zero(ci1)
+        ci2_zero = is_zero(ci2)
+
+        # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev]
+        for j in (k + 1):n
+          aij = A_mat[i, j]
+          akj = A_mat[k, j]
+          akm1j = A_mat[k - 1, j]
+
+          acc = k == 2 ? zero(R) : zero!(numerator)
+          has_term = false
+          if !is_zero(aij)
+            acc = add!(acc, mul!(prod1, aij, c0))
+            has_term = true
+          end
+          if !ci1_zero && !is_zero(akj)
+            acc = add!(acc, mul!(prod1, akj, ci1))
+            has_term = true
+          end
+          if !ci2_zero && !is_zero(akm1j)
+            acc = add!(acc, mul!(prod1, akm1j, ci2))
+            has_term = true
+          end
+          if !has_term
+            A_mat[i, j] = zero(R)
+          else
+            A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
+          end
+        end
+      end
+    end
+
+    # 5. Update prev = M_k
+    prev = c0
+  end
+
+  # When `n` is odd, `A_mat[n, n]` holds M_n after the `k = n - 1` macro-step.
+  if isodd(n)
+    minors[n] = A_mat[n, n]
   end
 
   return minors

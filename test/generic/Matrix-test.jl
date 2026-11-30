@@ -2064,6 +2064,112 @@ end
       0 1 2
    ])
    @test leading_principal_minors(M) == R.([2, 3, 0])
+
+   # Larger matrices (n >= 6, even and odd n) including zero leading minors (single, consecutive,
+   # M_{n-1} for odd n, and zero rows/columns of a reduced block); the expected values are
+   # [det(A[1:k, 1:k]) for k in 1:n]
+   A = matrix(ZZ, [
+       2  2 -3 -1 -2 -3;
+      -1  3 -4  0 -3 -6;
+       0 -1  0 -8 -1  4;
+       4 -4 -8  0  7 -2;
+       3  3 -4 -6 -3 -9;
+      -6  3 -6  2  1 -8
+   ])
+   @test leading_principal_minors(A) == ZZ.([2, 8, -11, -856, -1174, -22032])
+
+   A = matrix(ZZ, [
+       3 -6 -4  6  4  5  9;
+       0 -4 -3  9  4  4 -1;
+       4  9  1 -5 -3  6  9;
+      -6 -3  2  3 -8 -8  8;
+       1  4 -3 -4 -6  4  5;
+      -1  5 -7 -3  9 -8 -2;
+       7  2 -8  7 -3  2  5
+   ])
+   @test leading_principal_minors(A) == ZZ.([3, -12, 77, 147, -11631, 180827, -12831196])
+
+   A = matrix(ZZ, [
+       9  9 -9  5 -1 -1 -2;
+       4 -4  4 -6  0  1  0;
+       4  4 -4 -8  1 -5  1;
+       9  3  2 -4  0  4  7;
+      -6 -7  5  4  6  5  8;
+      -5  7 -6 -5 -1  2 -2;
+      -7  8 -3  4  9 -9 -9
+   ])
+   @test leading_principal_minors(A) == ZZ.([9, -72, 0, -3680, -24162, -246527, 7973583])
+
+   A = matrix(ZZ, [
+      -2 -2  6 -3  4  5;
+      -1 -1  2 -5  3 -6;
+      -6  1 -6  9 -7 -2;
+       4 -8 -6  7  7  4;
+       1  5  9  0  0 -6;
+       1  5  9 -3  8 -9
+   ])
+   @test leading_principal_minors(A) == ZZ.([-2, 0, -14, -2168, -8505, -414120])
+
+   A = matrix(ZZ, [
+      1 -1  1  1 -1  0  2  0;
+      2  0  1 -2  2  0 -1 -2;
+      2  0  1 -2  1  2 -1  2;
+      0 -2  2  1 -1  1  2  2;
+      2  2 -1  2  0  0 -1 -1;
+      1  1 -1  1  1  0 -2  0;
+      0  0  1  2 -1 -2  0  1;
+      0 -2  0  1  2  2  0  1
+   ])
+   @test leading_principal_minors(A) == ZZ.([1, 2, 0, 0, -10, -40, 104, 250])
+
+   A = matrix(ZZ, [
+       2  3 -1 -2 -1  1 -1;
+      -2  2  0 -1  0 -2 -3;
+      -2 -1 -1  0  3 -1 -3;
+       3  3 -3  0 -3  1 -3;
+      -2  1  0  2 -2 -3  1;
+       1  3 -3 -3  1  1  3;
+      -1 -2  3  2 -1  3  0
+   ])
+   @test leading_principal_minors(A) == ZZ.([2, 10, -16, -48, -60, 0, 2928])
+
+   A = matrix(ZZ, [
+       2  2 -3 -1 -2 -3;
+      -1  3 -4  0 -3 -6;
+       1  5 -7 -1 -5 -9;
+       4 -4 -8  0  7 -2;
+       3  3 -4 -6 -3 -9;
+      -6  3 -6  2  1 -8
+   ])
+   @test leading_principal_minors(A) == ZZ.([2, 8, 0, 0, 0, 0])
+
+   A = matrix(ZZ, [
+       2  2 -3 -1 -2 -3;
+      -1  3 -4 -5 -3 -6;
+       0 -1  0  0 -1  4;
+       4 -4 -8 -4  7 -2;
+       3  3 -4 -1 -3 -9;
+      -6  3 -6 -12 1 -8
+   ])
+   @test leading_principal_minors(A) == ZZ.([2, 8, -11, 0, 0, 0])
+
+   R, (x, y) = polynomial_ring(ZZ, [:x, :y])
+   A = matrix(R, [
+      x + 1  x + 1    0  0  x      0;
+      x - y  x        1  y  1      0;
+      y      y - 2    0  0  0      0;
+      -1     -1       0  x  0      0;
+      y - 2  x + 1    0  y  y      1;
+      1      2*x      1  y  x + 1  1
+   ])
+   @test leading_principal_minors(A) == [
+      x + 1,
+      x*y + y,
+      2*x + 2,
+      2*x^2 + 2*x,
+      -x^3*y + x^2*y^2 - 3*x^2*y + 4*x^2,
+      x^3*y - 4*x^3 - 2*x^2*y + 4*x^2
+   ]
 end
 
 @testset "Generic.Mat.exterior_power" begin
