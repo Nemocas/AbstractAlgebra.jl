@@ -3066,6 +3066,21 @@ $\det(A[1:k, 1:k])$ for $k = 1, \dots, n$.
 Over exact integral domains, Bareiss' fraction-free two-step elimination is used, which
 needs $O(n^3)$ ring operations. Over other rings, or if the elimination fails because of a
 zero leading minor, Berkowitz's division-free algorithm with $O(n^4)$ ring operations is used.
+
+# Examples
+
+```jldoctest
+julia> M = ZZ[2 1 0; 1 3 1; 0 1 4]
+[2   1   0]
+[1   3   1]
+[0   1   4]
+
+julia> leading_principal_minors(M)
+3-element Vector{BigInt}:
+  2
+  5
+ 18
+```
 """
 function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
   check_square(A)

@@ -793,6 +793,7 @@ end
 end
 
 @testset "Generic.MPoly.pseudodivrem" begin
+  # Pseudo-division of multivariate polynomials with respect to a chosen variable
   R, (x, y, z) = polynomial_ring(QQ, [:x, :y, :z])
 
   p1 = x^2 + y
@@ -855,6 +856,7 @@ end
 end
 
 @testset "Generic.subresultant_chain algorithms" begin
+  # Subresultant chains, top coefficients and principal subresultant coefficients via Ducos and Kerber
   @testset "__kerber_S_and_H_matrices" begin
     __kerber_S_matrix = AbstractAlgebra.__kerber_S_matrix
     __kerber_H_matrix = AbstractAlgebra.__kerber_H_matrix
