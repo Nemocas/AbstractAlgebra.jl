@@ -12,34 +12,94 @@ using ScopedValues: ScopedValue, @with
 export Credit, @credit, @collect_credits
 
 """
-    Credit(name, bibtex)
+    Credit(name, doi)
 
-Software or a paper to cite. Define each credit once, as a `const`.
+Software or a paper to cite, with its DOI. Define each credit once, as a `const`.
+Two credits are equal only if they are the same object.
 """
-struct Credit
-  name::String
-  bibtex::String
+mutable struct Credit
+  const name::String
+  const doi::String
 end
 
 """
-Result of `@collect_credits`: credit => (location of `@credit` => number of hits).
+Result of `@collect_credits`. `cred[c]` maps each location of `@credit c` to its
+number of hits (`mode = :count`) or to 1. `cred.traces` maps each location to the
+stack trace of its first hit (`mode = :trace`).
 """
-const CreditCollection = Dict{Credit, Dict{String, Int}}
+struct CreditCollection
+  mode::Symbol
+  sites::Dict{Credit, Dict{Symbol, Int}}
+  traces::Dict{Symbol, Vector{Base.StackFrame}}
+  running::Threads.Atomic{Bool}
+end
 
-# The collection of the innermost running `@collect_credits`, or `nothing`.
+function CreditCollection(mode::Symbol)
+  mode in (:first, :count, :trace) || throw(ArgumentError("mode must be :first, :count or :trace"))
+  return CreditCollection(mode, Dict{Credit, Dict{Symbol, Int}}(), Dict{Symbol, Vector{Base.StackFrame}}(),
+                          Threads.Atomic{Bool}(true))
+end
+
+Base.keys(cred::CreditCollection) = keys(cred.sites)
+Base.getindex(cred::CreditCollection, c::Credit) = cred.sites[c]
+Base.isempty(cred::CreditCollection) = isempty(cred.sites)
+
+# The collections of all running `@collect_credits`, or `nothing`.
 # A task inherits this value from the task that starts it.
-const COLLECTION = ScopedValue{Union{Nothing, CreditCollection}}(nothing)
+const COLLECTIONS = ScopedValue{Union{Nothing, Vector{CreditCollection}}}(nothing)
 
 # Guards all access to collections: tasks on several threads can record into
 # the same collection.
 const LOCK = ReentrantLock()
 
-function record_credit(c::Credit, site::String, n::Int = 1)
-  col = COLLECTION[]
-  col === nothing && return
-  @lock LOCK begin
-    sites = get!(Dict{String, Int}, col, c)
-    sites[site] = get(sites, site, 0) + n
+const THIS_FILE = Symbol(@__FILE__)
+
+# The number of running `@collect_credits`, and a counter that changes whenever
+# one starts or ends.
+const ACTIVE = Threads.Atomic{Int}(0)
+const EPOCH = Threads.Atomic{Int}(0)
+
+# One per `@credit`. `seen = (epoch, c)`: the only running collection recorded
+# the hit of `c` at this site, and since then no collection started or ended.
+# Then a later hit has nothing to record: its task either belongs to this
+# collection or to none.
+mutable struct Site
+  const name::Symbol
+  @atomic seen::Any
+end
+
+function record_credit(c::Credit, site::Site)
+  ACTIVE[] == 0 && return
+  seen = @atomic site.seen
+  seen isa Tuple{Int, Credit} && seen[1] == EPOCH[] && seen[2] === c && return
+  epoch = EPOCH[]
+  cols = COLLECTIONS[]
+  cols === nothing && return
+  for col in cols
+    record!(col, c, site.name)
+  end
+  if ACTIVE[] == 1 && length(cols) == 1 && cols[1].running[] && cols[1].mode !== :count
+    @atomic site.seen = (epoch, c)
+  end
+  return
+end
+
+function record!(col::CreditCollection, c::Credit, site::Symbol)
+  first_hit = @lock LOCK begin
+    sites = get!(Dict{Symbol, Int}, col.sites, c)
+    n = get(sites, site, 0)
+    (n == 0 || col.mode === :count) && (sites[site] = n + 1)
+    n == 0
+  end
+  if first_hit && col.mode === :trace
+    trace = stacktrace(backtrace())   # slow, so outside of the lock
+    # from the hit down to `@collect_credits`
+    i = something(findlast(f -> f.func === :record_credit, trace), 0) + 1
+    j = something(findnext(f -> f.file === THIS_FILE ||
+                                 basename(String(f.file)) == "ScopedValues.jl",   # JULIA_1_10
+                           trace, i), length(trace) + 1) - 1
+    j = min(j, something(findnext(f -> f.func === Symbol("top-level scope"), trace, i), j))
+    @lock LOCK get!(col.traces, site, trace[i:j])
   end
   return
 end
@@ -50,42 +110,60 @@ end
 Record a hit of `C::Credit` if a `@collect_credits` runs. Otherwise do nothing.
 """
 macro credit(c)
-  site = "$(__module__) at $(__source__.file):$(__source__.line)"
+  site = Site(Symbol("$(__module__) at $(__source__.file):$(__source__.line)"), nothing)
   return :(record_credit($(esc(c)), $site))
 end
 
 """
-    cred = @collect_credits expr
+    cred = @collect_credits [mode = :first] expr
 
-Evaluate `expr` and return the credits it hits. Assignments in `expr` stay
-visible: `@collect_credits r = f()` sets `r`. An enclosing `@collect_credits`
-also receives the credits.
+Evaluate `expr` and return the credits it hits, as a `CreditCollection`.
+- `mode = :first`: record the locations of the hits.
+- `mode = :count`: also count the hits.
+- `mode = :trace`: also record the stack trace of the first hit at each location.
+Assignments in `expr` stay visible: `@collect_credits r = f()` sets `r`.
+Enclosing `@collect_credits` also receive the hits, each in its own mode.
 """
-macro collect_credits(ex)
-  # `@with`, not `with(() -> ex, ...)`: no closure, so assignments stay visible
+macro collect_credits(args...)
+  ex = last(args)
+  mode = :(:first)
+  for a in args[1:end-1]
+    Meta.isexpr(a, :(=)) && a.args[1] === :mode || throw(ArgumentError("expected `mode = ...`, got `$a`"))
+    mode = a.args[2]
+  end
+  # `@with` and `:tryfinally`, not `with(() -> ex, ...)` and `try`: no new
+  # scope, so assignments stay visible
+  run = :(@with COLLECTIONS => push!(copy(something(COLLECTIONS[], CreditCollection[])), col) $(esc(ex)))
   return quote
-    col = CreditCollection()
-    @with COLLECTION => col $(esc(ex))
+    col = CreditCollection($(esc(mode)))
+    Threads.atomic_add!(ACTIVE, 1)
+    Threads.atomic_add!(EPOCH, 1)
+    $(Expr(:tryfinally, run, :(stop!(col))))
     finish(col)
   end
 end
 
-# Pass the credits in `col` on to the enclosing collection, if any, and return
-# a copy: tasks started in `expr` can still run and record into `col`.
-function finish(col::CreditCollection)
-  @lock LOCK begin
-    for (c, sites) in col, (site, n) in sites
-      record_credit(c, site, n)
-    end
-    CreditCollection(c => copy(sites) for (c, sites) in col)
-  end
+function stop!(col::CreditCollection)
+  col.running[] = false
+  Threads.atomic_add!(EPOCH, 1)
+  Threads.atomic_sub!(ACTIVE, 1)
 end
 
-"""
-    bibtex(cred::CreditCollection)
+# A copy: tasks started in `expr` can still run and record into `col`.
+finish(col::CreditCollection) = @lock LOCK CreditCollection(
+  col.mode, Dict(c => copy(sites) for (c, sites) in col.sites), copy(col.traces), Threads.Atomic{Bool}(false))
 
-The BibTeX entries of all credits in `cred`.
-"""
-bibtex(cred::CreditCollection) = join(sort!([c.bibtex for c in keys(cred)]), "\n\n")
+function Base.show(io::IO, ::MIME"text/plain", cred::CreditCollection)
+  print(io, "Credits (mode = :", cred.mode, ")")
+  for c in sort!(collect(keys(cred)); by = c -> c.name)
+    print(io, "\n  ", c.name, " (doi:", c.doi, ")")
+    for (site, n) in sort!(collect(cred[c]))
+      print(io, "\n    ", site, cred.mode === :count ? ": $n hits" : "")
+      for f in get(cred.traces, site, Base.StackFrame[])
+        print(io, "\n      ", f)
+      end
+    end
+  end
+end
 
 end # module Credits

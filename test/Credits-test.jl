@@ -2,8 +2,8 @@ module CreditsTest
   # Import under a different name: the macros must not need `AbstractAlgebra` by name.
   import AbstractAlgebra as AA
 
-  const SOFTA = AA.Credit("softA", "@misc{softA, title = {Software A}}")
-  const PAPERB = AA.Credit("paperB", "@article{paperB, title = {Algorithm B}}")
+  const SOFTA = AA.Credit("softA", "10.5281/zenodo.0000001")
+  const PAPERB = AA.Credit("paperB", "10.1000/paperB")
   a(x) = (AA.@credit SOFTA; 2x)
   b(x) = (AA.@credit PAPERB; a(x) + 1)
 end
@@ -11,21 +11,33 @@ end
 # Test that @collect_credits records the hits of @credit, and nothing otherwise.
 @testset "Credits" begin
   using .CreditsTest: SOFTA, PAPERB, a, b
-  COLLECTION = AbstractAlgebra.Credits.COLLECTION
+  COLLECTIONS = AbstractAlgebra.Credits.COLLECTIONS
 
   @test b(1) == 3
-  @test COLLECTION[] === nothing
+  @test COLLECTIONS[] === nothing
 
   cred = @collect_credits (b(1), a(1))
+  @test cred.mode === :first
   @test keys(cred) == Set([SOFTA, PAPERB])
+  @test only(values(cred[SOFTA])) == 1
+  site = String(only(keys(cred[SOFTA])))
+  @test occursin("CreditsTest at ", site)
+  @test occursin("Credits-test.jl:", site)
+  @test isempty(cred.traces)
+
+  cred = @collect_credits mode = :count (b(1), a(1))
   @test only(values(cred[SOFTA])) == 2
   @test only(values(cred[PAPERB])) == 1
-  @test occursin("CreditsTest at ", only(keys(cred[SOFTA])))
-  @test occursin("Credits-test.jl:", only(keys(cred[SOFTA])))
-  @test AbstractAlgebra.Credits.bibtex(cred) ==
-        "@article{paperB, title = {Algorithm B}}\n\n@misc{softA, title = {Software A}}"
 
+  cred = @collect_credits mode = :trace (b(1), a(1))
+  @test only(values(cred[SOFTA])) == 1
+  @test length(cred.traces) == 2
+  @test all(tr -> tr[1].func in (:a, :b), values(cred.traces))
+  @test occursin("softA (doi:10.5281/zenodo.0000001)", sprint(show, MIME"text/plain"(), cred))
+
+  @test_throws ArgumentError @collect_credits mode = :all a(1)
   @test isempty(@collect_credits 1 + 1)
+  @test Credit("x", "") != Credit("x", "")
 
   cred = @collect_credits r = b(2)
   @test r == 5
@@ -33,19 +45,20 @@ end
 
   function g()
     cred = @collect_credits r = a(3)
-    return r, length(cred)
+    return r, length(keys(cred))
   end
   @test g() == (6, 1)
 
   local inner
-  outer = @collect_credits begin
+  outer = @collect_credits mode = :count begin
     a(1)
     inner = @collect_credits b(1)
   end
   @test keys(inner) == Set([SOFTA, PAPERB])
+  @test only(values(inner[SOFTA])) == 1
   @test only(values(outer[SOFTA])) == 2
 
-  cred = @collect_credits fetch.([Threads.@spawn a(i) for i in 1:1000])
+  cred = @collect_credits mode = :count fetch.([Threads.@spawn a(i) for i in 1:1000])
   @test only(values(cred[SOFTA])) == 1000
 
   local tasks
@@ -53,8 +66,22 @@ end
   foreach(wait, tasks)
   @test isempty(cred)
 
+  # the shortcut for repeated hits must not hide hits from other collections
+  ch1, ch2 = Channel(1), Channel(1)
+  tx = Threads.@spawn @collect_credits (a(1); put!(ch1, 1); take!(ch2); a(1))
+  take!(ch1)
+  credy = @collect_credits a(1)
+  put!(ch2, 1)
+  @test !isempty(credy) && !isempty(fetch(tx))
+
+  local t
+  @collect_credits t = Threads.@spawn (sleep(0.2); a(1))
+  credy = @collect_credits (wait(t); a(1))
+  @test !isempty(credy)
+
   @test_throws ErrorException @collect_credits (a(1); error("boom"))
-  @test COLLECTION[] === nothing
+  @test COLLECTIONS[] === nothing
+  @test AbstractAlgebra.Credits.ACTIVE[] == 0
 end
 
 # Test hits inside `with_logger`. JULIA_1_10: on Julia 1.10, the ScopedValues.jl
@@ -63,7 +90,7 @@ end
   using .CreditsTest: SOFTA, a
   using Base.CoreLogging: current_logger, with_logger, NullLogger
   outside = current_logger()
-  cred = @collect_credits begin
+  cred = @collect_credits mode = :count begin
     inside = current_logger()
     with_logger(() -> a(1), NullLogger())
     @test_logs (:info, "hi") (@info "hi"; a(1))   # @test_logs uses with_logger
