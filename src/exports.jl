@@ -582,8 +582,7 @@ export sturm_sequence
 export sub
 export sub!
 export submul!
-export subresultant_prs_ducos
-export subresultant_prs_kerber
+export subresultant_chain
 export subresultants_top_coefficients
 export subst
 export summands
