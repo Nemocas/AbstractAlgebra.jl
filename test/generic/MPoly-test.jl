@@ -1121,6 +1121,18 @@ end
     @test subresultants_top_coefficients(p_eq, q_eq, x, 3) == sprs_eq_d[3:end]
     @test principal_subresultant_coefficients(p_eq, q_eq, x) == [coeff(sprs_eq_d[j + 2], [x], [3 - j]) for j in 1:3]
   end
+
+  @testset "degree gaps 3 and 4" begin
+    # The leading minors of Kerber's matrix of order below deg(p) - deg(q) vanish
+    R, (x, a, b) = polynomial_ring(ZZ, [:x, :a, :b])
+    p = x^6 + a*x^4 + (b + 1)*x^3 + x^2 + a*b*x + 2
+    for q in (a*x^3 + b*x^2 + x + 1, (a + 1)*x^2 + b*x + 3)
+      m = degree(q, x)
+      sprs_k = subresultant_prs_kerber(p, q, x)
+      @test sprs_k == subresultant_prs_ducos(p, q, x)
+      @test principal_subresultant_coefficients(p, q, x) == [coeff(sprs_k[j + 2], [x], [m - j]) for j in 1:m]
+    end
+  end
 end
 
 @testset "Generic.MPoly.divides" begin
