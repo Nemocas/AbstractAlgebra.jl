@@ -3110,33 +3110,37 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
   next_chi = [zero(R) for _ in 1:n+1]
   v = [zero(R) for _ in 1:n-1]
   next_v = [zero(R) for _ in 1:n-1]
-  q = [zero(R) for _ in 1:n-1]
   c_vec = [zero(R) for _ in 1:n+1]
 
   temp = zero(R)
 
+  # chi[1] = c_vec[1] = 1 implicitly, so products with them are skipped and c_vec[1] is never set
   chi[1] = one(R)
+  next_chi[1] = chi[1]
   chi[2] = -A_mat[1, 1]
 
+  # Entries of v, next_v and chi are only read or rebound, never mutated in place (v may alias A_mat).
+  # Only c_vec[k + 1] is mutated, as accumulator of next_chi[k + 1]; it is fresh in step k and read nowhere else.
   @inbounds for k in 2:n
     r = k - 1
-    a_corner = A_mat[k, k]
 
     for i in 1:r
-      v[i] = deepcopy(A_mat[i, k])
+      v[i] = A_mat[i, k]
     end
 
+    c_vec[2] = -A_mat[k, k]
     for p in 1:r
+      # c_vec[p + 2] = -A[k, 1:r] * A[1:r, 1:r]^(p - 1) * A[1:r, k]
       dot_val = zero(R)
       for i in 1:r
         aki = A_mat[k, i]
         vi = v[i]
         if !is_zero(aki) && !is_zero(vi)
           temp = mul!(temp, aki, vi)
-          dot_val = add!(dot_val, temp)
+          dot_val = sub!(dot_val, temp)
         end
       end
-      q[p] = dot_val
+      c_vec[p + 2] = dot_val
 
       if p < r
         for i in 1:r
@@ -3156,17 +3160,10 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
       end
     end
 
-    c_vec[1] = one(R)
-    c_vec[2] = -a_corner
-    for p in 1:r
-      c_vec[p + 2] = -q[p]
-    end
-
-    i_start = (k == n ? k + 1 : 1)
-    for i in i_start:(k + 1)
-      acc = zero(R)
-      max_j = min(i, k)
-      for j in 1:max_j
+    # Toeplitz product next_chi = C * chi with C lower triangular, C[i, j] = c_vec[i - j + 1]
+    for i in (k == n ? k + 1 : 2):(k + 1)
+      acc = i <= k ? c_vec[i] + chi[i] : c_vec[k + 1]
+      for j in 2:(i - 1)
         ci = c_vec[i - j + 1]
         chij = chi[j]
         if !is_zero(ci) && !is_zero(chij)
@@ -3180,7 +3177,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
     chi, next_chi = next_chi, chi
 
     c_0 = chi[k + 1]
-    minors[k] = isodd(k) ? -c_0 : deepcopy(c_0)
+    minors[k] = isodd(k) ? -c_0 : c_0
   end
 
   return minors
