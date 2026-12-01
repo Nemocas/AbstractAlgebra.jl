@@ -1565,6 +1565,31 @@ The keyword `algorithm` selects the method:
   which requires the coefficients to lie in an exact integral domain.
 - `:kerber`: Kerber's algorithm via leading principal minors of matrices derived from the hybrid
   Bézout matrix (see `leading_principal_minors`), which works over any commutative ring.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(QQ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over rationals, AbstractAlgebra.Generic.MPoly{Rational{BigInt}}[x, y])
+
+julia> f = x^4 + y
+x^4 + y
+
+julia> g = x^3 + 1
+x^3 + 1
+
+julia> subresultant_chain(f, g, x)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x + y
+ x - y
+ y^3 + 1
+
+julia> subresultant_chain(f, g, x; algorithm = :kerber)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x + y
+ x - y
+ y^3 + 1
+```
 """
 function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos) where {T <: RingElement}
   check_parent(f, g)
@@ -1652,13 +1677,12 @@ function __lazard_se(Sd::P, Sd_1::P, s::P, i::Int) where {P <: MPolyRingElem}
   return divexact(temp, s)
 end
 
+# Requires deg_i(A) = d > deg_i(B) = e >= 1
 function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRingElem}
   A_coeffs = coefficients(A, i)
   d = length(A_coeffs) - 1
   e = degree(B, i)
   v = gen(parent(A), i)
-
-  d <= 0 && return zero(parent(A))
 
   v_powers = Vector{P}(undef, d)
   v_powers[1] = one(parent(A))
@@ -1736,6 +1760,31 @@ minors of matrices derived from the hybrid Bézout matrix (see `leading_principa
 Here $m$ denotes the degree of $g$ in the specified variable, with $\deg(f) \ge \deg(g)$ required
 and $1 \le s \le \max(1, m)$. Defective and identically zero subresultants are included; for
 $s = m$ this is the subresultant chain (see `subresultant_chain`). The vector is empty if $m \le 0$.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(QQ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over rationals, AbstractAlgebra.Generic.MPoly{Rational{BigInt}}[x, y])
+
+julia> f = x^4 + y
+x^4 + y
+
+julia> g = x^3 + 1
+x^3 + 1
+
+julia> subresultants_top_coefficients(f, g, x, 1)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ 0
+ x
+ y^3 + 1
+
+julia> subresultants_top_coefficients(f, g, x, 2)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x
+ x - y
+ y^3 + 1
+```
 """
 function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int) where {T <: RingElement}
   check_parent(f, g)
@@ -1813,6 +1862,25 @@ The keyword `algorithm` selects the method:
   `leading_principal_minors`), which works over any commutative ring.
 - `:ducos`: coefficients of the subresultant chain (see `subresultant_chain`), which requires the
   coefficients to lie in an exact integral domain.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(QQ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over rationals, AbstractAlgebra.Generic.MPoly{Rational{BigInt}}[x, y])
+
+julia> f = x^4 + y
+x^4 + y
+
+julia> g = x^3 + 1
+x^3 + 1
+
+julia> principal_subresultant_coefficients(f, g, x)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ 0
+ 1
+ y^3 + 1
+```
 """
 function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :kerber) where {T <: RingElement}
   check_parent(f, g)
