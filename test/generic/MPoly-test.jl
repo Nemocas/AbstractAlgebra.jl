@@ -1094,6 +1094,32 @@ end
       @test principal_subresultant_coefficients(p, q, x) == [coeff(chain_k[j], [x], [m - j]) for j in 1:m]
     end
   end
+
+  @testset "determinant definition" begin
+    # S_j = sum_k det(M_{j,k}) x^k with Sylvester submatrices M_{j,k}, on random pairs with gaps and common factors
+    R, (x, a) = polynomial_ring(ZZ, [:x, :a])
+    cf(p, d) = 0 <= d <= degree(p, 1) ? coeff(p, [1], [d]) : zero(R)
+    function sylvester_chain(f, g)
+      n, m = degree(f, 1), degree(g, 1)
+      rows(j) = [[(f, m - j - 1 - t) for t in 0:(m - j - 1)]; [(g, n - j - 1 - t) for t in 0:(n - j - 1)]]
+      M(j, k) = matrix(R, [c < n + m - 2j ? cf(p, n + m - j - c - s) : cf(p, k - s) for (p, s) in rows(j), c in 1:(n + m - 2j)])
+      return [sum(det(M(j, k)) * x^k for k in 0:j) for j in (m - 1):-1:0]
+    end
+    rand_poly(d) = (1 + a) * x^d + sum((rand(-2:2) + rand(-1:1) * a) * x^i for i in 0:(d - 1); init = zero(R))
+    for t in 1:12
+      m = rand(1:3)
+      n = rand(m:4)
+      f, g = rand_poly(n), rand_poly(m)
+      if iseven(t) # common factor
+        h = x + rand(-2:2) + a
+        f, g = rand_poly(n - 1) * h, rand_poly(m - 1) * h
+      end
+      chain = sylvester_chain(f, g)
+      @test subresultant_chain(f, g, 1) == chain
+      @test subresultant_chain(f, g, 1; algorithm = :kerber) == chain
+      @test principal_subresultant_coefficients(f, g, 1) == [coeff(chain[k], [1], [m - k]) for k in 1:m]
+    end
+  end
 end
 
 @testset "Generic.MPoly.divides" begin
