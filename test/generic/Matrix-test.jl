@@ -2065,6 +2065,12 @@ end
    ])
    @test leading_principal_minors(M) == R.([2, 3, 0])
 
+   A = matrix(ZZ, [0 0 0; 1 2 3; 4 5 6])
+   @test leading_principal_minors(A) == ZZ.([0, 0, 0])
+
+   A = matrix(ZZ, [0 1 2; 0 3 4; 0 5 6])
+   @test leading_principal_minors(A) == ZZ.([0, 0, 0])
+
    # Larger matrices (n >= 6, even and odd n) including zero leading minors (single, consecutive,
    # M_{n-1} for odd n, and zero rows/columns of a reduced block); the expected values are
    # [det(A[1:k, 1:k]) for k in 1:n]
