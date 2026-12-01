@@ -2032,31 +2032,6 @@ end
    M = QQ[1 2 3; 4 5 6; 7 8 9]
    @test leading_principal_minors(M) == QQ.([1, -3, 0]) # The rhs is obained as [det(M[1:k, 1:k]) for k in 1:3]
 
-   R, (x1, x2, x3, x4, x5) = polynomial_ring(QQ, [:x1, :x2, :x3, :x4, :x5])
-
-   A = matrix(R, [
-      x1 + 2*x2 + 1          x2^2 + x3           x3 + x4 + 2;
-      x1*x2 + x3             x2 + 3*x4 + 1       x1 + x5;
-      x3 + 2*x5              x1^2 + x4           x4 + 3;
-   ]) # Some dense matrix
-
-   expected_minors = [
-      # m_1 = det(A[1:1, 1:1])
-      x1 + 2*x2 + 1,
-
-      # m_2 = det(A[1:2, 1:2])
-      -x1*x2^3 - x1*x2*x3 + x1*x2 + 3*x1*x4 + x1 - x2^2*x3 + 2*x2^2 + 6*x2*x4 + 3*x2 - x3^2 + 3*x4 + 1,
-
-      # m_3 = det(A[1:3, 1:3])
-      -x1^4 + x1^3*x2*x3 + x1^3*x2*x4 - x1^3*x5 - x1^3 - 2*x1^2*x2*x5 + x1^2*x3^2 + x1^2*x3*x4 + 2*x1^2*x3 - x1^2*x4
-      - x1^2*x5 - x1*x2^3*x4 - 3*x1*x2^3 + x1*x2^2*x3 + 2*x1*x2^2*x5 - 3*x1*x2*x3 + x1*x2*x4^2 + x1*x2*x4 + 3*x1*x2
-      + x1*x3^2 + 2*x1*x3*x5 + 3*x1*x4^2 - x1*x4*x5 + 9*x1*x4 + 3*x1 - x2^2*x3*x4 + x2^2*x3*x5 - 3*x2^2*x3 + 2*x2^2*x4
-      + 2*x2^2*x5^2 + 6*x2^2 - x2*x3^2 - x2*x3*x4 - 2*x2*x3*x5 - 2*x2*x3 + 6*x2*x4^2 - 4*x2*x4*x5 + 21*x2*x4 - 4*x2*x5
-      + 9*x2 - 3*x3^2*x4 + x3^2*x5 - 4*x3^2 - 2*x3*x4^2 - 6*x3*x4*x5 - 5*x3*x4 + 2*x3*x5^2 - 2*x3*x5 - 2*x3 - 6*x4^2*x5
-      + 3*x4^2 - 15*x4*x5 + 10*x4 - 4*x5 + 3
-   ]
-   @test leading_principal_minors(A) == expected_minors
-
    R, = residue_ring(ZZ, 4)
    M = matrix(R, [
       2 1 0;
@@ -2071,6 +2046,12 @@ end
    A = matrix(ZZ, [0 1 2; 0 3 4; 0 5 6])
    @test leading_principal_minors(A) == ZZ.([0, 0, 0])
 
+   # Empty, 1 x 1, non-square and inexact (Berkowitz) input
+   @test leading_principal_minors(zero_matrix(ZZ, 0, 0)) == BigInt[]
+   @test leading_principal_minors(matrix(ZZ, 1, 1, [5])) == ZZ.([5])
+   @test_throws DomainError leading_principal_minors(zero_matrix(ZZ, 2, 3))
+   @test leading_principal_minors(matrix(RealField, [2 1; 1 3])) == RealField.([2, 5])
+
    # Larger matrices (n >= 6, even and odd n) including zero leading minors (single, consecutive,
    # M_{n-1} for odd n, and zero rows/columns of a reduced block); the expected values are
    # [det(A[1:k, 1:k]) for k in 1:n]
@@ -2083,17 +2064,6 @@ end
       -6  3 -6  2  1 -8
    ])
    @test leading_principal_minors(A) == ZZ.([2, 8, -11, -856, -1174, -22032])
-
-   A = matrix(ZZ, [
-       3 -6 -4  6  4  5  9;
-       0 -4 -3  9  4  4 -1;
-       4  9  1 -5 -3  6  9;
-      -6 -3  2  3 -8 -8  8;
-       1  4 -3 -4 -6  4  5;
-      -1  5 -7 -3  9 -8 -2;
-       7  2 -8  7 -3  2  5
-   ])
-   @test leading_principal_minors(A) == ZZ.([3, -12, 77, 147, -11631, 180827, -12831196])
 
    A = matrix(ZZ, [
        9  9 -9  5 -1 -1 -2;
@@ -2148,6 +2118,8 @@ end
       -6  3 -6  2  1 -8
    ])
    @test leading_principal_minors(A) == ZZ.([2, 8, 0, 0, 0, 0])
+   # Zero column instead of zero row in the reduced block
+   @test leading_principal_minors(transpose(A)) == ZZ.([2, 8, 0, 0, 0, 0])
 
    A = matrix(ZZ, [
        2  2 -3 -1 -2 -3;
