@@ -2029,8 +2029,9 @@ end
 end
 
 @testset "Generic.Mat.leading_principal_minors" begin
+   # Leading principal minors, i.e. det(M[1:k, 1:k]) for k = 1, ..., n, over various rings
    M = QQ[1 2 3; 4 5 6; 7 8 9]
-   @test leading_principal_minors(M) == QQ.([1, -3, 0]) # The rhs is obained as [det(M[1:k, 1:k]) for k in 1:3]
+   @test leading_principal_minors(M) == QQ.([1, -3, 0])
 
    R, = residue_ring(ZZ, 4)
    M = matrix(R, [
