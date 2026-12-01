@@ -9,7 +9,7 @@ module Credits
 #   3. Remove ScopedValues from Project.toml.
 using ScopedValues: ScopedValue, @with
 
-export Credit, @credit, @collect_credits
+export Credit, @credit, @collect_credits, read_credits
 
 """
     Credit(name, doi)
@@ -69,7 +69,6 @@ mutable struct Site
 end
 
 function record_credit(c::Credit, site::Site)
-  ACTIVE[] == 0 && return
   seen = @atomic site.seen
   seen isa Tuple{Int, Credit} && seen[1] == EPOCH[] && seen[2] === c && return
   epoch = EPOCH[]
@@ -107,11 +106,29 @@ end
 """
     @credit C
 
-Record a hit of `C::Credit` if a `@collect_credits` runs. Otherwise do nothing.
+Record a hit of `C::Credit` if a `@collect_credits` runs. Otherwise do nothing,
+and do not evaluate `C`.
 """
 macro credit(c)
   site = Site(Symbol("$(__module__) at $(__source__.file):$(__source__.line)"), nothing)
-  return :(record_credit($(esc(c)), $site))
+  return :(ACTIVE[] == 0 || record_credit($(esc(c)), $site); nothing)
+end
+
+"""
+    read_credits(file) -> Dict{Symbol, Credit}
+
+The credits for the entries of the BibTeX file `file` that have a DOI, by their key.
+Reads only the lines `@type{key,` and the fields `doi = {...}` or `doi = "..."`.
+"""
+function read_credits(file::AbstractString)
+  credits = Dict{Symbol, Credit}()
+  for entry in split(read(file, String), r"^@"m)
+    key = match(r"^\w+\s*\{\s*([^,\s]+)\s*,", entry)
+    doi = match(r"(?:^|[\s,])doi\s*=\s*(?:\{([^{}]*)\}|\"([^\"]*)\")"mi, entry)
+    key === nothing || doi === nothing ||
+      (credits[Symbol(key[1])] = Credit(key[1], something(doi[1], doi[2])))
+  end
+  return credits
 end
 
 """

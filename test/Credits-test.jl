@@ -79,6 +79,24 @@ end
   credy = @collect_credits (wait(t); a(1))
   @test !isempty(credy)
 
+  file = tempname()
+  write(file, """
+    @Article{Ab12,
+      title = {A {B}},
+      doi   = {10.1000/ab}
+    }
+    @Misc{C-D.3*1, doi = "10.1000/cd"}
+    @Book{NoDoi, title = {E}}
+    """)
+  creds = read_credits(file)
+  @test keys(creds) == Set([:Ab12, Symbol("C-D.3*1")])
+  @test creds[:Ab12].doi == "10.1000/ab"
+  @test creds[Symbol("C-D.3*1")].doi == "10.1000/cd"
+
+  h() = @credit creds[:NoDoi]
+  @test h() === nothing
+  @test_throws KeyError @collect_credits h()
+
   @test_throws ErrorException @collect_credits (a(1); error("boom"))
   @test COLLECTIONS[] === nothing
   @test AbstractAlgebra.Credits.ACTIVE[] == 0

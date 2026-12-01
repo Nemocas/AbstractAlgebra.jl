@@ -514,6 +514,7 @@ export randmat_with_rank
 export rank
 export rank_profile_popov
 export rational_function_field
+export read_credits
 export reduce!
 export rel_series
 export rel_series_type
