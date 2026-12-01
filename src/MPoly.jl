@@ -1381,7 +1381,10 @@ end
     pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement} -> MPolyRingElem{T}
     pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement} -> MPolyRingElem{T}
 
-Return the pseudoremainder of $p$ divided by $q$. If $q = 0$ we throw a `DivideError()`.
+Return the pseudoremainder $r$ of $p$ divided by $q$ with respect to the $i$-th variable (or the
+variable $v$), i.e. $\operatorname{lc}(q)^k p = s q + r$ with $\deg(r) < \deg(q)$ for some $s$, where
+$k = \max(\deg(p) - \deg(q) + 1, 0)$ and $\operatorname{lc}$ and $\deg$ refer to that variable.
+The coefficients must lie in an exact ring. If $q = 0$, a `DivideError()` is thrown.
 
 # Examples
 
@@ -1455,8 +1458,11 @@ end
     pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement} -> Tuple{MPolyRingElem{T}, MPolyRingElem{T}}
     pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement} -> Tuple{MPolyRingElem{T}, MPolyRingElem{T}}
 
-Return a tuple `(s, r)` consisting of the pseudoquotient $s$ and pseudoremainder $r$
-of $p$ divided by $q$ with respect to the $i$-th variable. If $q = 0$, a `DivideError()` is thrown.
+Return a tuple `(s, r)` consisting of the pseudoquotient $s$ and pseudoremainder $r$ of $p$
+divided by $q$ with respect to the $i$-th variable (or the variable $v$), i.e.
+$\operatorname{lc}(q)^k p = s q + r$ with $\deg(r) < \deg(q)$, where $k = \max(\deg(p) - \deg(q) + 1, 0)$
+and $\operatorname{lc}$ and $\deg$ refer to that variable. The coefficients must lie in an exact ring.
+If $q = 0$, a `DivideError()` is thrown.
 
 # Examples
 
@@ -1540,45 +1546,73 @@ end
 #
 ###############################################################################
 
-function subresultant_prs_ducos(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :ducos) where {T <: RingElement}
   check_parent(f, v)
-  return subresultant_prs_ducos(f, g, var_index(v))
+  return subresultant_chain(f, g, var_index(v); algorithm)
 end
 
 @doc raw"""
-    subresultant_prs_ducos(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
-    subresultant_prs_ducos(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+    subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos) where {T <: RingElement}
+    subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :ducos) where {T <: RingElement}
 
-Return the subresultant polynomial remainder sequence of $f$ and $g$ in the $i$-th variable
-of their base ring, using an algorithmic variant due to Ducos. The returned vector starts with
-$f$ and $g$, followed by the regular subresultants in decreasing degree.
+Return the subresultant chain $S_{m-1}, \dots, S_0$ of $f$ and $g$ with respect to the $i$-th
+variable (or the variable $v$) of their parent ring, where $m$ is the degree of $g$ in that
+variable and $\deg(f) \ge \deg(g)$ is required. Defective and identically zero subresultants are
+included, so the $k$-th entry of the returned vector is $S_{m-k}$. The vector is empty if $m \le 0$.
+
+The keyword `algorithm` selects the method:
+- `:ducos` (default): Ducos' optimization of the subresultant algorithm via pseudo-remainders,
+  which requires the coefficients to lie in an exact integral domain.
+- `:kerber`: Kerber's algorithm via leading principal minors of matrices derived from the hybrid
+  Bézout matrix (see `leading_principal_minors`), which works over any commutative ring.
 """
-function subresultant_prs_ducos(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
-  @req is_domain_type(T) "The polynomials must be elements of an integral domain"
-  @req is_exact_type(T) "The polynomials must be elements of an exact domain"
+function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos) where {T <: RingElement}
   check_parent(f, g)
+  @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
+  if algorithm == :ducos
+    @req is_domain_type(T) "The polynomials must be elements of an integral domain"
+    @req is_exact_type(T) "The polynomials must be elements of an exact domain"
+  end
   @req i in 1:nvars(parent(f)) "Variable index out of range"
-  @req degree(f, i) >= degree(g, i) "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
+  m = degree(g, i)
+  @req degree(f, i) >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
 
-  S = elem_type(parent(f))[f, g]
-  degree(g, i) <= 0 && return S
+  m <= 0 && return elem_type(parent(f))[]
+  algorithm == :kerber && return subresultants_top_coefficients(f, g, i, m)
+  return __subresultant_chain_ducos(f, g, i)
+end
 
-  s = coeff(g, [i], [degree(g, i)])^(degree(f, i) - degree(g, i))
+# Requires deg_i(f) >= deg_i(g) = m >= 1
+function __subresultant_chain_ducos(f::P, g::P, i::Int) where {P <: MPolyRingElem}
+  R = parent(f)
+  m = degree(g, i)
+  S = Vector{P}(undef, m) # S[m - j] holds S_j
+
+  s = coeff(g, [i], [m])^(degree(f, i) - m)
   A_poly = g
   B_poly = pseudorem(f, -g, i)
 
   while true
     d = degree(A_poly, i)
+
+    if is_zero(B_poly) # S_{d-1}, ..., S_0 vanish
+      for j in 0:(d - 1)
+        S[m - j] = zero(R)
+      end
+      return S
+    end
+
     e = degree(B_poly, i)
+    S[m - d + 1] = B_poly # S_{d-1}, which is defective if e < d - 1
 
-    is_zero(B_poly) && return S
-
-    if d - e > 1 # defective subresultant
+    if d - e > 1
+      for j in (e + 1):(d - 2) # S_{d-2}, ..., S_{e+1} vanish
+        S[m - j] = zero(R)
+      end
       C = __lazard_se(A_poly, B_poly, s, i)
-      push!(S, C)
-    else # regular subresultant
+      S[m - e] = C # regular S_e
+    else
       C = B_poly
-      push!(S, C)
     end
 
     e == 0 && return S
@@ -1633,7 +1667,7 @@ function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRi
   end
 
   c_d_1 = coeff(B, [i], [e])
-  s_e = C === B ? c_d_1 : coeff(C, [i], [e]) # C === B when d - e == 1 (regular subresultant), see subresultant_prs_ducos
+  s_e = C === B ? c_d_1 : coeff(C, [i], [e]) # C === B when d - e == 1 (regular subresultant), see __subresultant_chain_ducos
 
   D = zero(parent(A))
   temp = zero(parent(A))
@@ -1695,13 +1729,13 @@ end
     subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int) where {T <: RingElement}
 
 Return the sequence of subresultants $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable
-(or the variable $v$) of their base ring, truncated to their top $s$ terms (degrees $j$ down to
+(or the variable $v$) of their parent ring, truncated to their top $s$ terms (degrees $j$ down to
 $\max(0, j - s + 1)$ for each $S_j$), using an algorithm due to Kerber based on leading principal
 minors of matrices derived from the hybrid Bézout matrix (see `leading_principal_minors`).
 
 Here $m$ denotes the degree of $g$ in the specified variable, with $\deg(f) \ge \deg(g)$ required
-and $1 \le s \le \max(1, m)$. Unlike `subresultant_prs_kerber`, $f$ and $g$ are not included at
-the start of the returned vector; defective and identically zero subresultants are included.
+and $1 \le s \le \max(1, m)$. Defective and identically zero subresultants are included; for
+$s = m$ this is the subresultant chain (see `subresultant_chain`). The vector is empty if $m \le 0$.
 """
 function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int) where {T <: RingElement}
   check_parent(f, g)
@@ -1759,67 +1793,42 @@ function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}
   return res
 end
 
-function subresultant_prs_kerber(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :kerber) where {T <: RingElement}
   check_parent(f, v)
-  return subresultant_prs_kerber(f, g, var_index(v))
+  return principal_subresultant_coefficients(f, g, var_index(v); algorithm)
 end
 
 @doc raw"""
-    subresultant_prs_kerber(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
-    subresultant_prs_kerber(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
-
-Return the subresultant polynomial remainder sequence of $f$ and $g$ in the $i$-th variable (or
-the variable $v$) of their base ring, using an algorithm due to Kerber. Instead of pseudo-division,
-the subresultant coefficients are obtained as leading principal minors of matrices derived from
-the hybrid Bézout matrix of $f$ and $g$ (see `leading_principal_minors`). This is often
-preferable for base rings with expensive arithmetic, e.g., multivariate polynomial rings in many
-variables, when the degree in the specified variable is moderate. The returned vector starts with
-$f$ and $g$, followed by the complete subresultant chain $S_{m-1}, \dots, S_0$ ordered by decreasing
-subresultant index (which may include defective and identically zero subresultants).
-"""
-function subresultant_prs_kerber(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
-  check_parent(f, g)
-  @req i in 1:nvars(parent(f)) "Variable index out of range"
-  n = degree(f, i)
-  m = degree(g, i)
-
-  @req n >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
-  m <= 0 && return elem_type(parent(f))[f, g]
-
-  subres = subresultants_top_coefficients(f, g, i, m)
-  res = Vector{elem_type(parent(f))}(undef, m + 2)
-  res[1] = f
-  res[2] = g
-  for j in 1:m
-    res[j + 2] = subres[j]
-  end
-
-  return res
-end
-
-function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
-  check_parent(f, v)
-  return principal_subresultant_coefficients(f, g, var_index(v))
-end
-
-@doc raw"""
-    principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
-    principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+    principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :kerber) where {T <: RingElement}
+    principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :kerber) where {T <: RingElement}
 
 Return the principal subresultant coefficients $\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_0(f, g)$
-of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their base ring, where $m$ is the
+of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their parent ring, where $m$ is the
 degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
-is the nominal leading coefficient (coefficient of $x_i^j$) of the $j$-th subresultant $S_j$,
-computed via the leading principal minors of the hybrid Bézout matrix (see `leading_principal_minors`).
+is the nominal leading coefficient (coefficient of $x_i^j$) of the $j$-th subresultant $S_j$. The
+vector is empty if $m \le 0$.
+
+The keyword `algorithm` selects the method:
+- `:kerber` (default): leading principal minors of the hybrid Bézout matrix (see
+  `leading_principal_minors`), which works over any commutative ring.
+- `:ducos`: coefficients of the subresultant chain (see `subresultant_chain`), which requires the
+  coefficients to lie in an exact integral domain.
 """
-function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int) where {T <: RingElement}
+function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :kerber) where {T <: RingElement}
   check_parent(f, g)
   R = parent(f)
+  @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
   @req i in 1:nvars(R) "Variable index out of range"
   n = degree(f, i)
   m = degree(g, i)
 
   @req n >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
+
+  if algorithm == :ducos
+    chain = subresultant_chain(f, g, i; algorithm)
+    return elem_type(R)[coeff(chain[k], [i], [m - k]) for k in 1:m]
+  end
+
   m <= 0 && return elem_type(R)[]
 
   # For s = 1, Kerber's matrix S_{1,1}(H) is H itself
