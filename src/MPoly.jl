@@ -1715,6 +1715,7 @@ function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}
   m <= 0 && return elem_type(R)[]
 
   H = __kerber_H_matrix(f, g, i)
+  negate = __kerber_reverse_top_rows!(H, n - m)
   minors_map = Vector{Vector{elem_type(R)}}(undef, s)
 
   for j in 1:s
@@ -1749,7 +1750,7 @@ function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}
       end
     end
 
-    if k % 4 in (2, 3) # signs are determined mod 4 (cf. discriminants)
+    if xor(k % 4 in (2, 3), negate) # signs are determined mod 4 (cf. discriminants)
       poly = -poly
     end
     res[k - n + m] = poly
@@ -1822,18 +1823,31 @@ function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingEl
   m <= 0 && return elem_type(R)[]
 
   # For s = 1, Kerber's matrix S_{1,1}(H) is H itself
-  minors = leading_principal_minors(__kerber_H_matrix(f, g, i))
+  H = __kerber_H_matrix(f, g, i)
+  negate = __kerber_reverse_top_rows!(H, n - m)
+  minors = leading_principal_minors(H)
 
   res = Vector{elem_type(R)}(undef, m)
   for k in (n - m + 1):n
     val = minors[k]
-    if !is_zero(val) && k % 4 in (2, 3)
+    if !is_zero(val) && xor(k % 4 in (2, 3), negate)
       val = -val
     end
     res[k - n + m] = val
   end
 
   return res
+end
+
+# The first p = n - m rows of H hold shifted coefficients of g, so the leading minors of H of
+# order k < p vanish and fraction-free elimination fails. Reversing these rows makes the leading
+# p x p block triangular and multiplies the leading minors of order k >= p by (-1)^div(p, 2).
+# Returns whether the sign changes.
+function __kerber_reverse_top_rows!(H::MatElem, p::Int)
+  for r in 1:div(p, 2)
+    swap_rows!(H, r, p + 1 - r)
+  end
+  return isodd(div(p, 2))
 end
 
 # Reference: M. Kerber (2009), Definition 2.5 & Theorem 2.6
