@@ -1685,7 +1685,7 @@ function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRi
 
   val = divexact(c_d_1 * (H_d + D) - cf_d * B, s)
 
-  return isodd(d - e + 1) ? -val : val
+  return is_odd(d - e + 1) ? -val : val
 end
 
 ### Kerber Subresultants ###
@@ -1855,14 +1855,15 @@ function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingEl
 end
 
 # The first p = n - m rows of H hold shifted coefficients of g, so the leading minors of H of
-# order k < p vanish and fraction-free elimination fails. Reversing these rows makes the leading
-# p x p block triangular and multiplies the leading minors of order k >= p by (-1)^div(p, 2).
+# order k < p are zero and fraction-free elimination has to move columns. Reversing these rows
+# makes the leading p x p block triangular, which avoids this, and multiplies the leading minors
+# of order k >= p by (-1)^div(p, 2).
 # Returns whether the sign changes.
 function __kerber_reverse_top_rows!(H::MatElem, p::Int)
   for r in 1:div(p, 2)
     swap_rows!(H, r, p + 1 - r)
   end
-  return isodd(div(p, 2))
+  return is_odd(div(p, 2))
 end
 
 # Reference: M. Kerber (2009), Definition 2.5 & Theorem 2.6

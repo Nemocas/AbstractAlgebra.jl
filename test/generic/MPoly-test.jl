@@ -1110,7 +1110,7 @@ end
       m = rand(1:3)
       n = rand(m:4)
       f, g = rand_poly(n), rand_poly(m)
-      if iseven(t) # common factor
+      if is_even(t) # common factor
         h = x + rand(-2:2) + a
         f, g = rand_poly(n - 1) * h, rand_poly(m - 1) * h
       end
