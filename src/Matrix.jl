@@ -3064,8 +3064,8 @@ matrix $A$, i.e. the determinants of the top-left $k \times k$ submatrices
 $\det(A[1:k, 1:k])$ for $k = 1, \dots, n$.
 
 Over exact integral domains, Bareiss' fraction-free two-step elimination is used, which
-needs $O(n^3)$ ring operations. Over other rings, or if the elimination fails because of a
-zero leading minor, Berkowitz's division-free algorithm with $O(n^4)$ ring operations is used.
+needs $O(n^3)$ ring operations. Over other rings, Berkowitz's division-free algorithm with
+$O(n^4)$ ring operations is used.
 
 # Examples
 
@@ -3093,21 +3093,12 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
     return [zero(R) for _ in 1:n]
   end
 
-  A_mat = Matrix{T}(undef, n, n) # work on Julia matrix
-  @inbounds for j in 1:n, i in 1:n
-    A_mat[i, j] = A[i, j]
-  end
+  A_mat = T[A[i, j] for i in 1:n, j in 1:n] # work on Julia matrix
 
-  # Bareiss is a Gaussian Elimination-style algorithm that may fail on zero leading minors (in which case it returns
-  # nothing). Moreover, it requires an exact integral domain (exact zero tests and divisions) but runs in $\Theta(n^3)$
-  # ring operations.
+  # Bareiss is a Gaussian elimination-style algorithm. It requires an exact integral domain (exact zero tests and
+  # divisions) but runs in $\Theta(n^3)$ ring operations.
   if is_domain_type(T) && is_exact_type(T)
-    res = _leading_principal_minors_bareiss!(R, A_mat, n)
-    res !== nothing && return res
-
-    @inbounds for j in 2:n, i in 2:n
-      A_mat[i, j] = A[i, j]
-    end
+    return _leading_principal_minors_bareiss!(R, A_mat, n)
   end
 
   # Berkowitz works over any commutative ring with 1 in $\Theta(n^4)$ ring operations and is division-free
@@ -3182,73 +3173,78 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
 
     chi, next_chi = next_chi, chi
 
-    minors[k] = isodd(k) ? -chi[k] : chi[k]
+    minors[k] = is_odd(k) ? -chi[k] : chi[k]
   end
 
   return minors
 end
 
-# 2-step fraction-free method, see Eq. (12) of the paper
+# Two-step fraction-free elimination, see Eq. (2.12) in
 # "Sylvester's Identity and Multistep Integer-Preserving Gaussian Elimination" by Bareiss, 1968
 # URL: https://api.semanticscholar.org/CorpusID:121403332
-# Its only divisors are the minors M_{k-2}, so it does about half as many exact divisions as the 1-step method.
+# Each macro-step performs the elimination steps k - 1 and k at once, with pivots p1 and c0. We only divide by c0.
+#
+# If c0 = 0, Bareiss swaps rows. This would change the leading principal minors, so we move columns instead:
+# we choose the leftmost columns that yield nonzero pivots and keep all other columns in their original order.
+# If column j of A_mat stems from column cols[j] of A, then the k-th leading principal minor of A is
+# - the pivot of step k up to the sign of cols, if cols[1:k] is a permutation of 1:k,
+# - zero otherwise.
+# For the one-step method, this follows from Section 4.1.2 (lexicographic search and column rotations) in
+# "Fast Computation of the Rank Profile Matrix and the Generalized Bruhat Decomposition"
+# by Dumas, Pernet and Sultan, 2018
+# URL: https://arxiv.org/abs/1601.01798
+# The two-step method makes the same choices, except if p1 = 0 and c0 != 0. Then the one-step method would swap the
+# columns k - 1 and k, whereas we keep their order. This only changes the sign of c0 and of all later entries.
 function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
   minors = Vector{T}(undef, n)
   minors[1] = deepcopy(A_mat[1, 1])
-  prev = one(R) # a_{k-2, k-2}^{(k-3)}
+  cols = collect(1:n) # column j of A_mat stems from column cols[j] of A
+  sgn = 1 # sign of the permutation cols
+  prev = one(R) # c0 of the previous macro-step
   prod1 = zero(R)
   prod2 = zero(R)
   numerator = zero(R)
 
-  # M_k denotes the k-th leading principal minor of A.
-  # At the start of macro-step k (for k = 2, 4, ...):
-  # A_mat[i, j] = a_{i, j}^{(k - 2)} for i, j >= k - 1,
-  # and prev = a_{k - 2, k - 2}^{(k - 3)} = M_{k - 2} (with M_0 = 1).
+  # At the start of macro-step k (for k = 2, 4, ...), A_mat[i, j] = a_{i, j}^{(k - 2)} for i, j >= k - 1,
+  # where a_{i, j}^{(k - 2)} refers to the matrix A with its columns permuted by cols.
   @inbounds for k in 2:2:n
-    # 1. First pivot p1 = a_{k-1, k-1}^{(k-2)} = M_{k-1}. It is never a divisor, so p1 = 0 is no failure.
+    # 1. First pivot p1 = a_{k-1, k-1}^{(k-2)}. We never divide by it, so it may be zero.
     p1 = A_mat[k - 1, k - 1]
     if k > 2
-      if is_zero(p1)
-        # Zero row or column shortcut (Sylvester's identity, valid since prev = M_{k-2} != 0)
-        if all(j -> is_zero(A_mat[k - 1, j]), k:n) || all(i -> is_zero(A_mat[i, k - 1]), k:n)
-          for s in (k - 1):n
-            minors[s] = zero(R)
-          end
-          return minors
-        end
-      end
-      minors[k - 1] = p1
+      minors[k - 1] = _bareiss_pivot_to_minor(p1, cols, k - 1, sgn)
     end
 
-    # 2. Second pivot c0 = a_{k, k}^{(k-1)} = M_k via Eq. (2.12)
+    # 2. Second pivot c0 = a_{k, k}^{(k-1)} via Eq. (2.12)
     a_km1_k = A_mat[k - 1, k]
     a_k_km1 = A_mat[k, k - 1]
     a_kk = A_mat[k, k]
 
-    # For k == 2 the divisor is M_0 = 1, so the division is skipped and the result must be a fresh object.
+    # For k == 2 the divisor is 1, so the division is skipped and the result must be a fresh object.
     c0 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, p1, a_kk), mul!(prod2, a_km1_k, a_k_km1))
     if k > 2
       c0 = divexact(c0, prev; check = false)
     end
-    minors[k] = c0
+    minors[k] = _bareiss_pivot_to_minor(c0, cols, k, sgn)
 
     # 3. Break if k == n (even n finishes here; no trailing block remains)
     k == n && break
 
-    # c0 = M_k becomes the divisor of the next macro-step (there is none if k + 1 == n)
+    # The next macro-step divides by c0, so move columns if c0 = 0 (if k + 1 == n, there is no next macro-step)
     if is_zero(c0) && k + 1 < n
-      # The shortcut below relies on Sylvester's identity with divisor p1 = M_{k-1}
-      is_zero(p1) && return nothing
-      # Check if row k or col k of the reduced active block A^{(k-1)}[k:n, k:n] is zero
-      row_k_zero = all(l -> is_zero(p1 * A_mat[k, l] - a_k_km1 * A_mat[k - 1, l]), (k + 1):n)
-      col_k_zero = all(i -> is_zero(p1 * A_mat[i, k] - A_mat[i, k - 1] * a_km1_k), (k + 1):n)
-      if row_k_zero || col_k_zero
-        for s in k:n
+      move_sgn = _bareiss_move_pivot_columns!(A_mat, cols, k)
+      if is_zero(move_sgn) # all remaining minors are zero
+        for s in (k + 1):n
           minors[s] = zero(R)
         end
         return minors
       end
-      return nothing
+      sgn *= move_sgn
+
+      p1 = A_mat[k - 1, k - 1]
+      a_km1_k = A_mat[k - 1, k]
+      a_k_km1 = A_mat[k, k - 1]
+      a_kk = A_mat[k, k]
+      c0 = divexact(p1 * a_kk - a_km1_k * a_k_km1, prev; check = false)
     end
 
     # 4. Compute row cofactors c_{i1}, c_{i2} and update trailing block A_mat[(k + 1):n, (k + 1):n].
@@ -3303,16 +3299,54 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
       end
     end
 
-    # 5. Update prev = M_k
+    # 5. Update prev to the pivot of step k
     prev = c0
   end
 
-  # When n is odd, A_mat[n, n] holds M_n after the k = n - 1 macro-step
-  if isodd(n)
-    minors[n] = A_mat[n, n]
+  # When n is odd, A_mat[n, n] holds the last pivot after the k = n - 1 macro-step
+  if is_odd(n)
+    minors[n] = _bareiss_pivot_to_minor(A_mat[n, n], cols, n, sgn)
   end
 
   return minors
+end
+
+# Return the k-th leading principal minor, where x is the pivot of step k and sgn is the sign of the permutation cols.
+function _bareiss_pivot_to_minor(x::RingElement, cols::Vector{Int}, k::Int, sgn::Int)
+  all(j -> cols[j] <= k, 1:k) || return zero(x)
+  return is_one(sgn) ? x : -x
+end
+
+# Move columns of A_mat such that the pivots of steps k - 1 and k are nonzero.
+# Return the sign of this column permutation, or 0 if all remaining leading principal minors are zero.
+function _bareiss_move_pivot_columns!(A_mat::Matrix, cols::Vector{Int}, k::Int)
+  n = length(cols)
+
+  # Step k - 1: leftmost nonzero entry of row k - 1
+  j1 = findnext(j -> !is_zero(A_mat[k - 1, j]), 1:n, k - 1)
+  j1 === nothing && return 0
+  sgn1 = _bareiss_move_column!(A_mat, cols, j1, k - 1)
+
+  # Step k: leftmost nonzero entry of row k after eliminating its entry in column k - 1
+  p1 = A_mat[k - 1, k - 1]
+  a_k_km1 = A_mat[k, k - 1]
+  j2 = findnext(j -> !is_zero(p1 * A_mat[k, j] - a_k_km1 * A_mat[k - 1, j]), 1:n, k)
+  j2 === nothing && return 0
+
+  # If column k is zero after this elimination, then it is a linear combination of the previous columns,
+  # and any nonzero remaining minor would contain these dependent columns.
+  a_km1_k = A_mat[k - 1, k]
+  all(i -> is_zero(p1 * A_mat[i, k] - A_mat[i, k - 1] * a_km1_k), k:n) && return 0
+  return sgn1 * _bareiss_move_column!(A_mat, cols, j2, k)
+end
+
+# Move column j to position i <= j and shift the columns i, ..., j - 1 to the right by one.
+# Return the sign of this column permutation.
+function _bareiss_move_column!(A_mat::Matrix, cols::Vector{Int}, j::Int, i::Int)
+  order = [j; i:(j - 1)]
+  A_mat[:, i:j] = A_mat[:, order]
+  cols[i:j] = cols[order]
+  return is_odd(j - i) ? -1 : 1
 end
 
 @doc raw"""
