@@ -3152,22 +3152,21 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
         end
       end
       c_vec[p + 2] = dot_val
+      p == r && break
 
-      if p < r
-        for i in 1:r
-          row_dot = zero(R)
-          for j in 1:r
-            aij = A_mat[i, j]
-            vj = v[j]
-            if !is_zero(aij) && !is_zero(vj)
-              row_dot = addmul!(row_dot, aij, vj, temp)
-            end
+      for i in 1:r
+        row_dot = zero(R)
+        for j in 1:r
+          aij = A_mat[i, j]
+          vj = v[j]
+          if !is_zero(aij) && !is_zero(vj)
+            row_dot = addmul!(row_dot, aij, vj, temp)
           end
-          next_v[i] = row_dot
         end
-
-        v, next_v = next_v, v
+        next_v[i] = row_dot
       end
+
+      v, next_v = next_v, v
     end
 
     # next_chi = T_A * chi, where T_A is a lower triangular Toeplitz matrix with T_A[i, j] = c_vec[i - j + 1]
@@ -3293,24 +3292,16 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
           akm1j = A_mat[k - 1, j]
 
           acc = k == 2 ? zero(R) : zero!(numerator)
-          has_term = false
           if !is_zero(aij)
             acc = addmul!(acc, aij, c0, prod1)
-            has_term = true
           end
           if !ci1_zero && !is_zero(akj)
             acc = addmul!(acc, akj, ci1, prod1)
-            has_term = true
           end
           if !ci2_zero && !is_zero(akm1j)
             acc = addmul!(acc, akm1j, ci2, prod1)
-            has_term = true
           end
-          if !has_term
-            A_mat[i, j] = zero(R)
-          else
-            A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
-          end
+          A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
         end
       end
     end
