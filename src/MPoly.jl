@@ -1560,89 +1560,74 @@ julia> subresultant_chain(f, g, x; algorithm = :kerber)
 ```
 """
 function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos) where {T <: RingElement}
-  check_parent(f, g)
+  _, m = __check_subresultant_args(f, g, i)
   @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
   if algorithm == :ducos
     @req is_domain_type(T) "The polynomials must be elements of an integral domain"
     @req is_exact_type(T) "The polynomials must be elements of an exact domain"
   end
-  @req i in 1:nvars(parent(f)) "Variable index out of range"
-  m = degree(g, i)
-  @req degree(f, i) >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
 
   m <= 0 && return elem_type(parent(f))[]
   algorithm == :kerber && return subresultants_top_coefficients(f, g, i, m)
   return __subresultant_chain_ducos(f, g, i)
 end
 
+# Checks the arguments of the subresultant methods and returns the degrees of f and g in the i-th variable
+function __check_subresultant_args(f::MPolyRingElem, g::MPolyRingElem, i::Int)
+  check_parent(f, g)
+  @req i in 1:nvars(parent(f)) "Variable index out of range"
+  n = degree(f, i)
+  m = degree(g, i)
+  @req n >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
+  return n, m
+end
+
 # Requires deg_i(f) >= deg_i(g) = m >= 1
 function __subresultant_chain_ducos(f::P, g::P, i::Int) where {P <: MPolyRingElem}
-  R = parent(f)
   m = degree(g, i)
-  S = Vector{P}(undef, m) # S[m - j] holds S_j
+  S = [zero(f) for _ in 1:m] # S[m - j] holds S_j
 
+  d = m
   s = coeff(g, [i], [m])^(degree(f, i) - m)
   A_poly = g
   B_poly = pseudorem(f, -g, i)
 
-  while true
-    d = degree(A_poly, i)
-
-    if is_zero(B_poly) # S_{d-1}, ..., S_0 vanish
-      for j in 0:(d - 1)
-        S[m - j] = zero(R)
-      end
-      return S
-    end
-
+  while !is_zero(B_poly)
     e = degree(B_poly, i)
+    C = d - e > 1 ? __lazard_se(A_poly, B_poly, s, i) : B_poly
     S[m - d + 1] = B_poly # S_{d-1}, which is defective if e < d - 1
-
-    if d - e > 1
-      for j in (e + 1):(d - 2) # S_{d-2}, ..., S_{e+1} vanish
-        S[m - j] = zero(R)
-      end
-      C = __lazard_se(A_poly, B_poly, s, i)
-      S[m - e] = C # regular S_e
-    else
-      C = B_poly
-    end
-
-    e == 0 && return S
+    S[m - e] = C # regular S_e
+    e == 0 && break
 
     B_poly = __ducos_s_e_minus_1(A_poly, B_poly, C, s, i)
     A_poly = C
-    s = coeff(A_poly, [i], [degree(A_poly, i)])
+    d = e
+    s = coeff(C, [i], [e])
   end
+
+  return S
 end
 
 function __lazard_se(Sd::P, Sd_1::P, s::P, i::Int) where {P <: MPolyRingElem}
-  d = degree(Sd, i)
   e = degree(Sd_1, i)
-  n = d - e - 1
-
-  # Find the highest power of 2 <= n for the dichotomous powering
-  a = 1 << (8 * sizeof(n) - 1 - leading_zeros(n))
-  n_rem = n - a
+  n = degree(Sd, i) - e - 1
 
   x = coeff(Sd_1, [i], [e])
   c = x
 
-  temp = zero(parent(Sd))
+  temp = zero(Sd)
 
+  # Dichotomous powering, starting below the leading binary digit of n
+  a = prevpow(2, n)
   while a > 1
     a >>= 1
-    temp = mul!(temp, c, c)
-    c = divexact(temp, s)
-    if n_rem >= a
-      temp = mul!(temp, c, x)
-      c = divexact(temp, s)
-      n_rem -= a
+    c = divexact(mul!(temp, c, c), s)
+    if n & a != 0
+      c = divexact(mul!(temp, c, x), s)
     end
   end
 
-  temp = mul!(temp, c, Sd_1)
-  return divexact(temp, s)
+  return divexact(mul!(temp, c, Sd_1), s)
 end
 
 # Requires deg_i(A) = d > deg_i(B) = e >= 1
@@ -1752,13 +1737,8 @@ julia> subresultants_top_coefficients(f, g, x, 2)
 ```
 """
 function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int) where {T <: RingElement}
-  check_parent(f, g)
+  n, m = __check_subresultant_args(f, g, i)
   R = parent(f)
-  @req i in 1:nvars(R) "Variable index out of range"
-  n = degree(f, i)
-  m = degree(g, i)
-
-  @req n >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
   @req s in 1:max(1, m) "The number of top coefficients s must be between 1 and max(1, deg_i(g))"
   m <= 0 && return elem_type(R)[]
 
@@ -1846,14 +1826,9 @@ julia> principal_subresultant_coefficients(f, g, x)
 ```
 """
 function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :kerber) where {T <: RingElement}
-  check_parent(f, g)
+  n, m = __check_subresultant_args(f, g, i)
   R = parent(f)
   @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
-  @req i in 1:nvars(R) "Variable index out of range"
-  n = degree(f, i)
-  m = degree(g, i)
-
-  @req n >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
 
   if algorithm == :ducos
     chain = subresultant_chain(f, g, i; algorithm)
