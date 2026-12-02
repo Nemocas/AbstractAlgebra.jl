@@ -2047,6 +2047,15 @@ end
    A = matrix(ZZ, [0 1 2; 0 3 4; 0 5 6])
    @test leading_principal_minors(A) == ZZ.([0, 0, 0])
 
+   A = matrix(ZZ, [
+      0 0 0 1 0;
+      2 1 0 5 1;
+      0 3 1 6 0;
+      1 0 2 7 1;
+      1 1 0 2 3
+   ])
+   @test leading_principal_minors(A) == ZZ.([0, 0, 0, -13, -33])
+
    # Empty, 1 x 1, non-square and inexact (Berkowitz) input
    @test leading_principal_minors(zero_matrix(ZZ, 0, 0)) == BigInt[]
    @test leading_principal_minors(matrix(ZZ, 1, 1, [5])) == ZZ.([5])
