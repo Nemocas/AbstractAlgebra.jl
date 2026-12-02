@@ -3123,7 +3123,6 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
 
   chi = [zero(R) for _ in 1:n+1]
   next_chi = [zero(R) for _ in 1:n+1]
-  v = [zero(R) for _ in 1:n-1] # holds A_r^{p - 1} * S in pass p of step k (Kerber's notation, r = k - 1)
   next_v = [zero(R) for _ in 1:n-1]
   c_vec = [zero(R) for _ in 1:n+1] # first column of T_A (Kerber's notation)
 
@@ -3139,9 +3138,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
   @inbounds for k in 2:n
     r = k - 1
 
-    for i in 1:r
-      v[i] = A_mat[i, k]
-    end
+    v = A_mat[:, k] # holds A_r^{p - 1} * S in pass p (Kerber's notation), only v[1:r] is used
 
     c_vec[2] = -A_mat[k, k]
     for p in 1:r

@@ -820,8 +820,8 @@ end
 
   quot3, rem3 = pseudodivrem(p3, q3, 2)
   @test quot3 == x
-  @test iszero(rem3)
-  @test iszero(pseudorem(p3, q3, 2))
+  @test is_zero(rem3)
+  @test is_zero(pseudorem(p3, q3, 2))
 
   p4 = x^3 + 1
   q4 = y * x^2 + 1
@@ -833,13 +833,13 @@ end
 
   # The remainder vanishes before all multiplications by lc(q) are done
   @test pseudodivrem(y * x^3, y * x, x) == (y^3 * x^2, zero(R))
-  @test iszero(pseudorem(y * x^3, y * x, x))
+  @test is_zero(pseudorem(y * x^3, y * x, x))
 
   @test pseudodivrem(x, x^2 + y, x) == (zero(R), x)
   @test pseudorem(x, x^2 + y, x) == x
 
   @test pseudodivrem(zero(R), x + y, x) == (zero(R), zero(R))
-  @test iszero(pseudorem(zero(R), x + y, x))
+  @test is_zero(pseudorem(zero(R), x + y, x))
 
   @test_throws DivideError pseudorem(x + y, zero(R), x)
   @test_throws DivideError pseudodivrem(x + y, zero(R), x)
@@ -849,7 +849,7 @@ end
     c = Rzz(2)
 
     @test pseudodivrem(x_zz, c, 1) == (2 * x_zz, zero(Rzz))
-    @test iszero(pseudorem(x_zz, c, 1))
+    @test is_zero(pseudorem(x_zz, c, 1))
 
     @test pseudodivrem(Rzz(5), c, 1) == (Rzz(5), zero(Rzz))
   end

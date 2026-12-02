@@ -1457,7 +1457,7 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
   @req is_exact_type(T) "The base ring type must be an exact type"
   check_parent(p, q)
   @req i in 1:nvars(parent(p)) "Variable index out of range"
-  iszero(q) && throw(DivideError())
+  is_zero(q) && throw(DivideError())
 
   deg_q = degree(q, i)
   deg_p = degree(p, i)
@@ -1476,13 +1476,13 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
   # Pre-allocate a temporary polynomial to minimize allocations during the subtraction phase
   temp = zero(p)
 
-  while !iszero(rem)
+  while !is_zero(rem)
     deg_rem = degree(rem, i)
     deg_rem < deg_q && break
 
     lc_rem = coeff(rem, [i], [deg_rem])
     d = deg_rem - deg_q
-    term = iszero(d) ? lc_rem : lc_rem * v^d # avoids a multiplication for d = 0
+    term = is_zero(d) ? lc_rem : lc_rem * v^d # avoids a multiplication for d = 0
 
     rem = mul!(rem, lc_q)
     actual_muls += 1
@@ -1496,12 +1496,12 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
     rem = sub!(rem, temp)
   end
 
-  if actual_muls < delta && (with_quo || !iszero(rem))
+  if actual_muls < delta && (with_quo || !is_zero(rem))
     pad_factor = lc_q^(delta - actual_muls)
     if with_quo
       quo = mul!(quo, pad_factor)
     end
-    if !iszero(rem)
+    if !is_zero(rem)
       rem = mul!(rem, pad_factor)
     end
   end
