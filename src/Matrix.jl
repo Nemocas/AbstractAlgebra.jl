@@ -3121,28 +3121,26 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
   minors = Vector{T}(undef, n)
   minors[1] = deepcopy(A_mat[1, 1])
 
-  chi = [zero(R) for _ in 1:n+1]
-  next_chi = [zero(R) for _ in 1:n+1]
-  next_v = [zero(R) for _ in 1:n-1]
-  c_vec = [zero(R) for _ in 1:n+1] # first column of T_A (Kerber's notation)
+  # The leading 1 of the characteristic polynomials and of the first column of T_A is not stored.
+  chi = Vector{T}(undef, n)
+  next_chi = Vector{T}(undef, n)
+  next_v = Vector{T}(undef, n - 1)
+  c_vec = Vector{T}(undef, n) # first column of T_A (Kerber's notation)
 
   temp = zero(R)
 
-  # chi[1] = c_vec[1] = 1 implicitly, so products with them are skipped and c_vec[1] is never set
-  chi[1] = one(R)
-  next_chi[1] = chi[1]
-  chi[2] = -A_mat[1, 1]
+  chi[1] = -A_mat[1, 1]
 
   # Entries of v, next_v and chi are only read or rebound, never mutated in place (v may alias A_mat).
-  # Only c_vec[k + 1] is mutated, as accumulator of next_chi[k + 1]; it is fresh in step k and read nowhere else.
+  # Only c_vec[k] is mutated, as accumulator of next_chi[k]; it is fresh in step k and read nowhere else.
   @inbounds for k in 2:n
     r = k - 1
 
     v = A_mat[:, k] # holds A_r^{p - 1} * S in pass p (Kerber's notation), only v[1:r] is used
 
-    c_vec[2] = -A_mat[k, k]
+    c_vec[1] = -A_mat[k, k]
     for p in 1:r
-      # c_vec[p + 2] = -A[k, 1:r] * A[1:r, 1:r]^(p - 1) * A[1:r, k]
+      # c_vec[p + 1] = -A[k, 1:r] * A[1:r, 1:r]^(p - 1) * A[1:r, k]
       dot_val = zero(R)
       for i in 1:r
         aki = A_mat[k, i]
@@ -3151,7 +3149,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
           dot_val = submul!(dot_val, aki, vi, temp)
         end
       end
-      c_vec[p + 2] = dot_val
+      c_vec[p + 1] = dot_val
       p == r && break
 
       for i in 1:r
@@ -3169,11 +3167,11 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
       v, next_v = next_v, v
     end
 
-    # next_chi = T_A * chi, where T_A is a lower triangular Toeplitz matrix with T_A[i, j] = c_vec[i - j + 1]
-    for i in (k == n ? k + 1 : 2):(k + 1)
-      acc = i <= k ? c_vec[i] + chi[i] : c_vec[k + 1]
-      for j in 2:(i - 1)
-        ci = c_vec[i - j + 1]
+    # next_chi = T_A * chi, where T_A is lower triangular Toeplitz with first column (1, c_vec)
+    for i in (k == n ? k : 1):k
+      acc = i < k ? c_vec[i] + chi[i] : c_vec[k]
+      for j in 1:(i - 1)
+        ci = c_vec[i - j]
         chij = chi[j]
         if !is_zero(ci) && !is_zero(chij)
           acc = addmul!(acc, ci, chij, temp)
@@ -3184,8 +3182,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
 
     chi, next_chi = next_chi, chi
 
-    c_0 = chi[k + 1]
-    minors[k] = isodd(k) ? -c_0 : c_0
+    minors[k] = isodd(k) ? -chi[k] : chi[k]
   end
 
   return minors
