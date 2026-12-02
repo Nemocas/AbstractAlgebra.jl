@@ -248,6 +248,8 @@ function gcd(f::T, g::T, hs::T...) where T <: RingElem
    return gcd(f, gcd(g, hs...))
 end
 
+gcd(f::RingElem) = gcd(f, zero(f))
+
 @doc raw"""
     gcd_with_cofactors(a::T, b::T) where T <: RingElem
 
@@ -332,6 +334,8 @@ function gcdx(a::T, b::T, cs::T...) where T <: RingElem
    d, u, vs... = gcdx(d, cs...)
    return d, u*s, u*t, vs...
 end
+
+gcdx(f::RingElem) = gcdx(f, zero(f))[1:2]
 
 @doc raw"""
     gcdinv(f::T, g::T) where T <: RingElem
