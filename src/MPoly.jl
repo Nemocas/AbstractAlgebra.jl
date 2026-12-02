@@ -1406,47 +1406,7 @@ x^7 + 3*x^5 + 2*x^4 + x^3 + 5*x^2 + 4*x + 1
 ```
 """
 function pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement}
-  @req is_exact_type(T) "The base ring type must be an exact type"
-  check_parent(p, q)
-  @req i in 1:nvars(parent(p)) "Variable index out of range"
-  iszero(q) && throw(DivideError())
-
-  deg_q = degree(q, i)
-  deg_q == 0 && return zero(p)
-
-  deg_p = degree(p, i)
-  deg_p < deg_q && return deepcopy(p)
-
-  lc_q = coeff(q, [i], [deg_q])
-  v = gen(parent(p), i)
-
-  delta = deg_p - deg_q + 1
-  actual_muls = 0
-  rem = deepcopy(p)
-
-  # Pre-allocate a temporary polynomial to minimize allocations during the subtraction phase
-  temp = zero(parent(p))
-
-  while !iszero(rem)
-    deg_rem = degree(rem, i)
-    deg_rem < deg_q && break
-
-    lc_rem = coeff(rem, [i], [deg_rem])
-    d = deg_rem - deg_q
-
-    rem = mul!(rem, lc_q)
-    actual_muls += 1
-
-    term = iszero(d) ? lc_rem : (d == 1 ? lc_rem * v : lc_rem * v^d)
-    temp = mul!(temp, term, q)
-    rem = sub!(rem, temp)
-  end
-
-  if !iszero(rem) && actual_muls < delta
-    rem = mul!(rem, lc_q^(delta - actual_muls))
-  end
-
-  return rem
+  return __pseudodivrem(p, q, i, false)[2]
 end
 
 function pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
@@ -1484,6 +1444,16 @@ julia> pseudodivrem(p, q, 2)
 ```
 """
 function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement}
+  return __pseudodivrem(p, q, i, true)
+end
+
+function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+  check_parent(p, v)
+  return pseudodivrem(p, q, var_index(v))
+end
+
+# Returns the pseudoquotient and the pseudoremainder; the pseudoquotient is only computed if with_quo is true
+function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_quo::Bool) where {T <: RingElement}
   @req is_exact_type(T) "The base ring type must be an exact type"
   check_parent(p, q)
   @req i in 1:nvars(parent(p)) "Variable index out of range"
@@ -1491,21 +1461,20 @@ function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T
 
   deg_q = degree(q, i)
   deg_p = degree(p, i)
+  quo = zero(p)
 
-  deg_p < deg_q && return (zero(p), deepcopy(p))
-
-  deg_q == 0 && return (p * q^deg_p, zero(p))
+  deg_p < deg_q && return quo, deepcopy(p)
+  deg_q == 0 && return (with_quo ? p * q^deg_p : quo), zero(p)
 
   lc_q = coeff(q, [i], [deg_q])
   v = gen(parent(p), i)
 
   delta = deg_p - deg_q + 1
   actual_muls = 0
-
-  quo = zero(parent(p))
   rem = deepcopy(p)
 
-  temp = zero(parent(p))
+  # Pre-allocate a temporary polynomial to minimize allocations during the subtraction phase
+  temp = zero(p)
 
   while !iszero(rem)
     deg_rem = degree(rem, i)
@@ -1513,31 +1482,31 @@ function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T
 
     lc_rem = coeff(rem, [i], [deg_rem])
     d = deg_rem - deg_q
-    term = iszero(d) ? lc_rem : (d == 1 ? lc_rem * v : lc_rem * v^d)
+    term = iszero(d) ? lc_rem : lc_rem * v^d # avoids a multiplication for d = 0
 
     rem = mul!(rem, lc_q)
-    quo = mul!(quo, lc_q)
     actual_muls += 1
 
-    quo = add!(quo, term)
+    if with_quo
+      quo = mul!(quo, lc_q)
+      quo = add!(quo, term)
+    end
+
     temp = mul!(temp, term, q)
     rem = sub!(rem, temp)
   end
 
-  if actual_muls < delta
+  if actual_muls < delta && (with_quo || !iszero(rem))
     pad_factor = lc_q^(delta - actual_muls)
-    quo = mul!(quo, pad_factor)
+    if with_quo
+      quo = mul!(quo, pad_factor)
+    end
     if !iszero(rem)
       rem = mul!(rem, pad_factor)
     end
   end
 
   return quo, rem
-end
-
-function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
-  check_parent(p, v)
-  return pseudodivrem(p, q, var_index(v))
 end
 
 ###############################################################################
