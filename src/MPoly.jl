@@ -1738,7 +1738,7 @@ function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRi
   return isodd(d - e + 1) ? -val : val
 end
 
-### Kerber Subresultants & SPRS ###
+### Kerber Subresultants ###
 # For details, see the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
 # DOI: 10.1080/00207160802460595
 
@@ -1802,7 +1802,7 @@ function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}
   minors_map = Vector{Vector{elem_type(R)}}(undef, s)
 
   for j in 1:s
-    S_j = (j == 1 && s == 1) ? H : __kerber_S_matrix(H, j, s) # S_{1,1}(H) = H, so avoid copying H whenever s = 1
+    S_j = (j == 1 && s == 1) ? H : __kerber_S_matrix(H, j, s) # S_{1,1}(H) = H, so avoid copying H for s = 1
     minors_map[j] = leading_principal_minors(S_j)
   end
 
@@ -1854,8 +1854,7 @@ end
 Return the principal subresultant coefficients $\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_0(f, g)$
 of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their parent ring, where $m$ is the
 degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
-is the nominal leading coefficient (coefficient of $x_i^j$) of the $j$-th subresultant $S_j$. The
-vector is empty if $m \le 0$.
+is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$. The vector is empty if $m \le 0$.
 
 The keyword `algorithm` selects the method:
 - `:kerber` (default): leading principal minors of the hybrid Bézout matrix (see

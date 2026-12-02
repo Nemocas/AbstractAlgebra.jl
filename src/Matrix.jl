@@ -3123,9 +3123,9 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
 
   chi = [zero(R) for _ in 1:n+1]
   next_chi = [zero(R) for _ in 1:n+1]
-  v = [zero(R) for _ in 1:n-1]
+  v = [zero(R) for _ in 1:n-1] # holds A_r^{p - 1} * S in pass p of step k (Kerber's notation, r = k - 1)
   next_v = [zero(R) for _ in 1:n-1]
-  c_vec = [zero(R) for _ in 1:n+1]
+  c_vec = [zero(R) for _ in 1:n+1] # first column of T_A (Kerber's notation)
 
   temp = zero(R)
 
@@ -3175,7 +3175,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
       end
     end
 
-    # Toeplitz product next_chi = C * chi with C lower triangular, C[i, j] = c_vec[i - j + 1]
+    # next_chi = T_A * chi, where T_A is a lower triangular Toeplitz matrix with T_A[i, j] = c_vec[i - j + 1]
     for i in (k == n ? k + 1 : 2):(k + 1)
       acc = i <= k ? c_vec[i] + chi[i] : c_vec[k + 1]
       for j in 2:(i - 1)
@@ -3277,13 +3277,13 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
           end
         end
       else
-        # ci1 = (a_{k-1, k} * a_{i, k-1} - p1 * a_{i, k}) [/ prev]
+        # ci1 = (a_{k-1, k} * a_{i, k-1} - p1 * a_{i, k}) [/ prev for k > 2]
         ci1 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, a_km1_k, ai_km1), mul!(prod2, p1, ai_k))
         if k > 2
           ci1 = divexact(ci1, prev; check = false)
         end
 
-        # ci2 = (a_{k, k-1} * a_{i, k} - a_{k, k} * a_{i, k-1}) [/ prev]
+        # ci2 = (a_{k, k-1} * a_{i, k} - a_{k, k} * a_{i, k-1}) [/ prev for k > 2]
         ci2 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, a_k_km1, ai_k), mul!(prod2, a_kk, ai_km1))
         if k > 2
           ci2 = divexact(ci2, prev; check = false)
@@ -3292,7 +3292,7 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
         ci1_zero = is_zero(ci1)
         ci2_zero = is_zero(ci2)
 
-        # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev]
+        # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev for k > 2]
         for j in (k + 1):n
           aij = A_mat[i, j]
           akj = A_mat[k, j]
@@ -3325,7 +3325,7 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
     prev = c0
   end
 
-  # When `n` is odd, `A_mat[n, n]` holds M_n after the `k = n - 1` macro-step.
+  # When n is odd, A_mat[n, n] holds M_n after the k = n - 1 macro-step
   if isodd(n)
     minors[n] = A_mat[n, n]
   end
