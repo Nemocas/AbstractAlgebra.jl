@@ -3148,8 +3148,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
         aki = A_mat[k, i]
         vi = v[i]
         if !is_zero(aki) && !is_zero(vi)
-          temp = mul!(temp, aki, vi)
-          dot_val = sub!(dot_val, temp)
+          dot_val = submul!(dot_val, aki, vi, temp)
         end
       end
       c_vec[p + 2] = dot_val
@@ -3161,8 +3160,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
             aij = A_mat[i, j]
             vj = v[j]
             if !is_zero(aij) && !is_zero(vj)
-              temp = mul!(temp, aij, vj)
-              row_dot = add!(row_dot, temp)
+              row_dot = addmul!(row_dot, aij, vj, temp)
             end
           end
           next_v[i] = row_dot
@@ -3179,8 +3177,7 @@ function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) 
         ci = c_vec[i - j + 1]
         chij = chi[j]
         if !is_zero(ci) && !is_zero(chij)
-          temp = mul!(temp, ci, chij)
-          acc = add!(acc, temp)
+          acc = addmul!(acc, ci, chij, temp)
         end
       end
       next_chi[i] = acc
@@ -3298,15 +3295,15 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
           acc = k == 2 ? zero(R) : zero!(numerator)
           has_term = false
           if !is_zero(aij)
-            acc = add!(acc, mul!(prod1, aij, c0))
+            acc = addmul!(acc, aij, c0, prod1)
             has_term = true
           end
           if !ci1_zero && !is_zero(akj)
-            acc = add!(acc, mul!(prod1, akj, ci1))
+            acc = addmul!(acc, akj, ci1, prod1)
             has_term = true
           end
           if !ci2_zero && !is_zero(akm1j)
-            acc = add!(acc, mul!(prod1, akm1j, ci2))
+            acc = addmul!(acc, akm1j, ci2, prod1)
             has_term = true
           end
           if !has_term
