@@ -1492,8 +1492,7 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
       quo = add!(quo, term)
     end
 
-    temp = mul!(temp, term, q)
-    rem = sub!(rem, temp)
+    rem = submul!(rem, term, q, temp)
   end
 
   if actual_muls < delta && (with_quo || !is_zero(rem))
@@ -1668,8 +1667,7 @@ function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRi
   for j in 0:(e - 1)
     c_Aj = A_coeffs[j + 1]
     if !is_zero(c_Aj)
-      temp = mul!(temp, c_Aj, v_powers[j + 1])
-      D = add!(D, temp)
+      D = addmul!(D, c_Aj, v_powers[j + 1], temp)
     end
   end
   D = mul!(D, s_e)
@@ -1678,8 +1676,7 @@ function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRi
 
   c_Ae = A_coeffs[e + 1]
   if !is_zero(c_Ae)
-    temp = mul!(temp, c_Ae, H_curr)
-    D = add!(D, temp)
+    D = addmul!(D, c_Ae, H_curr, temp)
   end
 
   for j in (e + 1):(d - 1)
@@ -1692,8 +1689,7 @@ function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRi
 
     c_Aj = A_coeffs[j + 1]
     if !is_zero(c_Aj)
-      temp = mul!(temp, c_Aj, H_curr)
-      D = add!(D, temp)
+      D = addmul!(D, c_Aj, H_curr, temp)
     end
   end
 
@@ -1796,8 +1792,7 @@ function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}
         if n == k + t # x_powers[1] = 1, so no multiplication needed
           poly = add!(poly, minor_val)
         else
-          temp = mul!(temp, minor_val, x_powers[n - k - t + 1])
-          poly = add!(poly, temp)
+          poly = addmul!(poly, minor_val, x_powers[n - k - t + 1], temp)
         end
       end
     end
@@ -1937,15 +1932,13 @@ function __kerber_H_matrix(f::P, g::P, i::Int) where {P <: MPolyRingElem}
       if !is_zero(g_lead)
         fp = f_coeffs[p + 1]
         if !is_zero(fp)
-          temp = mul!(temp, g_lead, fp)
-          acc = sub!(acc, temp)
+          acc = submul!(acc, g_lead, fp, temp)
         end
       end
       if p >= shift_nm && !is_zero(f_lead)
         gp = g_coeffs[p - shift_nm + 1]
         if !is_zero(gp)
-          temp = mul!(temp, f_lead, gp)
-          acc = add!(acc, temp)
+          acc = addmul!(acc, f_lead, gp, temp)
         end
       end
       h_coeffs[p + 1] = acc
