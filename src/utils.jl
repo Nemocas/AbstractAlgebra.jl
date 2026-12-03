@@ -62,6 +62,8 @@ function is_loaded_directly()
       # 1.14.0-DEV.3089: 117 / 104
       # 1.14.0-DEV.3446: 121 / 108
       # 1.14.0-DEV.3586: 115 / 102
+      # 1.14.0-beta1:    123 / 110
+      # 1.14.0-beta2:    125 / 112
       # 1.15.0-DEV.80:   120 / 107
       # 1.15.0-DEV.124:  123 / 110
       # 1.15.0-DEV.1070: 125 / 112
@@ -69,7 +71,7 @@ function is_loaded_directly()
         return line_difference >= 73
       elseif VERSION < v"1.14.0-DEV.3083"
         return line_difference >= 104
-      elseif VERSION < v"1.15.0-DEV"
+      elseif VERSION < v"1.14.0-beta2"
         return line_difference >= 112
       else
         return line_difference >= 116
