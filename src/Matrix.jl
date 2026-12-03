@@ -3193,7 +3193,7 @@ end
 # If column j of A_mat stems from column cols[j] of A, then the k-th leading principal minor of A is
 # - the pivot of step k up to the sign of cols, if cols[1:k] is a permutation of 1:k,
 # - zero otherwise.
-# For the one-step method, this follows from Section 4.1.2 (lexicographic search and column rotations) in
+# For the one-step method, this follows from (the proof of) Theorem 3 in
 # "Fast Computation of the Rank Profile Matrix and the Generalized Bruhat Decomposition"
 # by Dumas, Pernet and Sultan, 2018
 # URL: https://arxiv.org/abs/1601.01798
