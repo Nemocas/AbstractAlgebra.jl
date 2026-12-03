@@ -1529,8 +1529,8 @@ variable and $\deg(f) \ge \deg(g)$ is required. Defective and identically zero s
 included, so the $k$-th entry of the returned vector is $S_{m-k}$. The vector is empty if $m \le 0$.
 
 The keyword `algorithm` selects the method:
-- `:ducos` (default): Ducos' optimization of the subresultant algorithm via pseudo-remainders,
-  which requires the coefficients to lie in an exact integral domain.
+- `:ducos` (default): Ducos' optimized version of the subresultant algorithm, which requires the
+  coefficients to lie in an exact integral domain.
 - `:kerber`: Kerber's algorithm via leading principal minors of matrices derived from the hybrid
   Bézout matrix (see `leading_principal_minors`), which works over any commutative ring.
 
@@ -1582,6 +1582,10 @@ function __check_subresultant_args(f::MPolyRingElem, g::MPolyRingElem, i::Int)
   return n, m
 end
 
+### Ducos Subresultants ###
+# For details, see the paper 'Optimizations of the Subresultant Algorithm' by Ducos, 2000.
+# DOI: 10.1016/S0022-4049(98)00081-4
+
 # Requires deg_i(f) >= deg_i(g) = m >= 1
 function __subresultant_chain_ducos(f::P, g::P, i::Int) where {P <: MPolyRingElem}
   m = degree(g, i)
@@ -1589,18 +1593,19 @@ function __subresultant_chain_ducos(f::P, g::P, i::Int) where {P <: MPolyRingEle
 
   d = m
   s = coeff(g, [i], [m])^(degree(f, i) - m)
-  A_poly = g
-  B_poly = pseudorem(f, -g, i)
+  A = g
+  B = pseudorem(f, -g, i)
 
-  while !is_zero(B_poly)
-    e = degree(B_poly, i)
-    C = d - e > 1 ? __lazard_se(A_poly, B_poly, s, i) : B_poly
-    S[m - d + 1] = B_poly # S_{d-1}, which is defective if e < d - 1
+  # Here, A is proportional to S_d, B = S_{d-1} and s is the leading coefficient of S_d
+  while !is_zero(B)
+    e = degree(B, i)
+    C = d - e > 1 ? __lazard_se(A, B, s, i) : B
+    S[m - d + 1] = B # S_{d-1}, which is defective if e < d - 1
     S[m - e] = C # regular S_e
     e == 0 && break
 
-    B_poly = __ducos_s_e_minus_1(A_poly, B_poly, C, s, i)
-    A_poly = C
+    # B is proportional to C = S_e, but usually smaller if d - e > 1
+    A, B = B, __ducos_s_e_minus_1(A, B, C, s, i)
     d = e
     s = coeff(C, [i], [e])
   end
@@ -1608,82 +1613,81 @@ function __subresultant_chain_ducos(f::P, g::P, i::Int) where {P <: MPolyRingEle
   return S
 end
 
-function __lazard_se(Sd::P, Sd_1::P, s::P, i::Int) where {P <: MPolyRingElem}
-  e = degree(Sd_1, i)
-  n = degree(Sd, i) - e - 1
+# Dichotomous Lazard: returns S_e for B = S_{d-1} and s = lc(S_d), where d = deg_i(A) and e = deg_i(B)
+# Requires d - e >= 2
+function __lazard_se(A::P, B::P, s::P, i::Int) where {P <: MPolyRingElem}
+  e = degree(B, i)
+  n = degree(A, i) - e - 1
 
-  x = coeff(Sd_1, [i], [e])
-  c = x
+  c_d_1 = coeff(B, [i], [e])
+  c = c_d_1
 
-  temp = zero(Sd)
+  temp = zero(A)
 
   # Dichotomous powering, starting below the leading binary digit of n
   a = prevpow(2, n)
   while a > 1
     a >>= 1
     c = divexact(mul!(temp, c, c), s)
-    if n & a != 0
-      c = divexact(mul!(temp, c, x), s)
+    if (n & a) != 0
+      c = divexact(mul!(temp, c, c_d_1), s)
     end
   end
 
-  return divexact(mul!(temp, c, Sd_1), s)
+  return divexact(mul!(temp, c, B), s)
 end
 
+# Returns S_{e-1} for A proportional to S_d, B = S_{d-1}, C = S_e and s = lc(S_d)
 # Requires deg_i(A) = d > deg_i(B) = e >= 1
 function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRingElem}
-  A_coeffs = coefficients(A, i)
-  d = length(A_coeffs) - 1
+  d = degree(A, i)
   e = degree(B, i)
   v = gen(parent(A), i)
-
-  v_powers = Vector{P}(undef, d)
-  v_powers[1] = one(parent(A))
-  for j in 1:(d - 1)
-    v_powers[j + 1] = v_powers[j] * v
-  end
-
+  v_e = v^e
+  lc_A = coeff(A, [i], [d])
   c_d_1 = coeff(B, [i], [e])
-  s_e = C === B ? c_d_1 : coeff(C, [i], [e]) # C === B when d - e == 1 (regular subresultant), see __subresultant_chain_ducos
+  s_e = C === B ? c_d_1 : coeff(C, [i], [e]) # C === B if d - e == 1, see __subresultant_chain_ducos
 
+  # Let H_j be the remainder of s_e * v^j modulo B over the fraction field of the coefficients.
+  # Then D is the sum of a_j * H_j for j < d divided by lc_A, where a_j is the coefficient of v^j in A.
   D = zero(parent(A))
   temp = zero(parent(A))
 
-  for j in 0:(e - 1)
-    c_Aj = A_coeffs[j + 1]
+  # H_j has degree < e for j >= e, as the terms of degree e cancel. We omit them, i.e., we use B_tail instead of B.
+  B_tail = B - c_d_1 * v_e
+  H = s_e * v_e - C # H_e
+
+  # H_j = s_e * v^j for j < e, so these j contribute s_e * A_low to D, where A_low are the terms of A of degree < e.
+  # The loop removes the terms of degree e, ..., d - 1 from A_low and adds their contributions a_j * H_j to D.
+  A_low = A - lc_A * v^d
+
+  for j in e:(d - 1)
+    if j > e
+      H = mul!(H, H, v)
+      cf = coeff(H, [i], [e])
+      if !is_zero(cf)
+        H = sub!(H, cf * v_e)
+        H = sub!(H, divexact(mul!(temp, cf, B_tail), c_d_1))
+      end
+    end
+
+    c_Aj = coeff(A, [i], [j])
     if !is_zero(c_Aj)
-      D = addmul!(D, c_Aj, v_powers[j + 1], temp)
-    end
-  end
-  D = mul!(D, s_e)
-
-  H_curr = (s_e * v_powers[e + 1]) - C
-
-  c_Ae = A_coeffs[e + 1]
-  if !is_zero(c_Ae)
-    D = addmul!(D, c_Ae, H_curr, temp)
-  end
-
-  for j in (e + 1):(d - 1)
-    H_curr = mul!(H_curr, H_curr, v)
-    cf = coeff(H_curr, [i], [e])
-
-    if !is_zero(cf)
-      H_curr = sub!(H_curr, H_curr, divexact(cf * B, c_d_1))
-    end
-
-    c_Aj = A_coeffs[j + 1]
-    if !is_zero(c_Aj)
-      D = addmul!(D, c_Aj, H_curr, temp)
+      A_low = submul!(A_low, c_Aj, v^j, temp)
+      D = addmul!(D, c_Aj, H, temp)
     end
   end
 
-  D = divexact(D, A_coeffs[d + 1])
+  D = divexact(addmul!(D, s_e, A_low, temp), lc_A)
 
-  H_d = mul!(H_curr, H_curr, v)
-  cf_d = coeff(H_d, [i], [e])
+  # S_{e-1} = (-1)^(d - e + 1) * (c_d_1 * (v * H_{d-1} + D) - cf * B) / s, where cf is the coefficient of v^e
+  # in v * H_{d-1}. As above, the terms c_d_1 * cf * v^e of both products cancel, so we omit them.
+  H = mul!(H, H, v)
+  cf = coeff(H, [i], [e])
+  H = sub!(H, cf * v_e)
 
-  val = divexact(c_d_1 * (H_d + D) - cf_d * B, s)
+  val = c_d_1 * add!(D, H)
+  val = divexact(submul!(val, cf, B_tail, temp), s)
 
   return is_odd(d - e + 1) ? -val : val
 end
