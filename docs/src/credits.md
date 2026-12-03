@@ -14,13 +14,14 @@ few nanoseconds.
 
 ## Adding credits
 
-Define each credit once, as a `const`, with a name and a DOI, and mark the
-function that implements the algorithm with `@credit`:
+Define each credit once, as a `const`, with a name for printing, for example
+"Authors: Title", and a DOI. Mark the function that implements the algorithm
+with `@credit`:
 
 ```jldoctest credits
 julia> module MyPackage
          using AbstractAlgebra
-         const CREDIT_Foo23 = Credit("Foo23", "10.1000/foo23")
+         const CREDIT_Foo23 = Credit("Foo, Bar: An algorithm", "10.1000/foo23")
          foo(n) = (@credit CREDIT_Foo23; n + 1)
          bar(n) = sum(foo(i) for i in 1:n)
        end;
@@ -30,21 +31,23 @@ Put `@credit` at the start of the function, not into an inner loop: the user
 wants to know which algorithms ran, not how often a loop ran.
 
 A package with a BibTeX file can read all of its entries that have a DOI with
-`read_credits`, and use the keys of the file:
+`read_credits`, and use the keys of the file. The name of each credit comes from
+the authors and the title:
 
 ```jldoctest credits
 julia> file = tempname();
 
 julia> write(file, """
        @Article{Foo23,
-         title = {An algorithm},
-         doi   = {10.1000/foo23}
+         author = {Foo, Ann and Bar, Bob},
+         title  = {An algorithm},
+         doi    = {10.1000/foo23}
        }
        """);
 
 julia> const CREDITS = read_credits(file)
 Dict{Symbol, Credit} with 1 entry:
-  :Foo23 => Credit("Foo23", "10.1000/foo23")
+  :Foo23 => Credit("Foo, Bar: An algorithm", "10.1000/foo23")
 
 julia> baz(n) = (@credit CREDITS[:Foo23]; 2n);
 ```
@@ -65,7 +68,7 @@ julia> r
 
 julia> [(c.name, c.doi) for c in keys(cred)]
 1-element Vector{Tuple{String, String}}:
- ("Foo23", "10.1000/foo23")
+ ("Foo, Bar: An algorithm", "10.1000/foo23")
 ```
 
 For each credit, `cred[c]` maps the locations of its `@credit` to their hits.

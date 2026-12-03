@@ -84,16 +84,23 @@ end
   file = tempname()
   write(file, """
     @Article{Ab12,
-      title = {A {B}},
-      doi   = {10.1000/ab}
+      author    = {Kemper, Gregor and W. Riha and {The Sage Developers}},
+      title     = {{A {B}}
+                   C},
+      booktitle = {D},
+      doi       = {10.1000/ab}
     }
     @Misc{C-D.3*1, doi = "10.1000/cd"}
+    @Misc{Ef, title = "E F", doi = {10.1000/ef}}
     @Book{NoDoi, title = {E}}
     """)
   creds = read_credits(file)
-  @test keys(creds) == Set([:Ab12, Symbol("C-D.3*1")])
+  @test keys(creds) == Set([:Ab12, Symbol("C-D.3*1"), :Ef])
+  @test creds[:Ab12].name == "Kemper, Riha, The Sage Developers: A B C"
   @test creds[:Ab12].doi == "10.1000/ab"
+  @test creds[Symbol("C-D.3*1")].name == "C-D.3*1"
   @test creds[Symbol("C-D.3*1")].doi == "10.1000/cd"
+  @test creds[:Ef].name == "E F"
 
   h() = @credit creds[:NoDoi]
   @test h() === nothing

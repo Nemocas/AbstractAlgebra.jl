@@ -14,7 +14,8 @@ export Credit, @credit, @collect_credits, read_credits
 """
     Credit(name, doi)
 
-Software or a paper to cite, with its DOI. Define each credit once, as a `const`.
+Software or a paper to cite, with a name for printing, for example
+"Authors: Title", and its DOI. Define each credit once, as a `const`.
 Two credits are equal only if they are the same object.
 """
 mutable struct Credit
@@ -120,18 +121,42 @@ end
     read_credits(file) -> Dict{Symbol, Credit}
 
 The credits for the entries of the BibTeX file `file` that have a DOI, by their key.
-Reads only the lines `@type{key,` and the fields `doi = {...}` or `doi = "..."`.
+The name of a credit is "Authors: Title", with the last names of the authors and
+the title without braces, or the key if the entry has no title.
+Reads only the lines `@type{key,` and the fields `author`, `title` and `doi`,
+with values in `{...}` or `"..."`.
 """
 function read_credits(file::AbstractString)
   credits = Dict{Symbol, Credit}()
   for entry in split(read(file, String), r"^@"m)
     key = match(r"^\w+\s*\{\s*([^,\s]+)\s*,", entry)
-    doi = match(r"(?:^|[\s,])doi\s*=\s*(?:\{([^{}]*)\}|\"([^\"]*)\")"mi, entry)
-    key === nothing || doi === nothing ||
-      (credits[Symbol(key[1])] = Credit(key[1], something(doi[1], doi[2])))
+    doi = bibtex_field(entry, "doi")
+    (key === nothing || doi === nothing) && continue
+    title = bibtex_field(entry, "title")
+    authors = bibtex_field(entry, "author")
+    name = title === nothing ? key[1] :
+           authors === nothing ? title :
+           join(last_name.(split(authors, r"\s+and\s+")), ", ") * ": " * title
+    credits[Symbol(key[1])] = Credit(clean(name), clean(doi))
   end
   return credits
 end
+
+# The value of the field `name` of a BibTeX entry, without the outer braces or quotes.
+function bibtex_field(entry::AbstractString, name::String)
+  m = match(Regex("(?:^|[\\s,])$name\\s*=\\s*(?:(\\{(?:[^{}]|(?1))*\\})|\"([^\"]*)\")", "i"), entry)
+  m === nothing && return nothing
+  return m[1] === nothing ? m[2] : chop(m[1]; head = 1, tail = 1)
+end
+
+# "Kemper, Gregor" and "Gregor Kemper" give "Kemper", "{The Sage Developers}" stays.
+function last_name(author::AbstractString)
+  author = strip(author)
+  startswith(author, '{') && endswith(author, '}') && return author
+  return occursin(',', author) ? first(split(author, ',')) : last(split(author))
+end
+
+clean(s::AbstractString) = replace(strip(replace(s, r"[{}]" => "")), r"\s+" => " ")
 
 # JULIA_1_10: remove the last paragraph of this docstring
 """
