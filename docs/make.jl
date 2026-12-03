@@ -93,7 +93,8 @@ makedocs(
              ],
              "Miscellaneous" => [
                  "misc.md",
-                 "assertions.md"
+                 "assertions.md",
+                 "credits.md",
              ],
              "Interfaces" => [
                  "interface_introduction.md",
