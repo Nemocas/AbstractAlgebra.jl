@@ -1023,6 +1023,13 @@ end
     # Case 2c: Defective subresultant after a regular step
     @test subresultant_chain(x^5 + x^3 + x + y, x^4 + 1, x) == [x^3 + y, -x*y + 1, x*y^2 - y, y^4 + 1]
 
+    # Case 2d: Two degree gaps with a regular subresultant in between
+    p = x^5 + x^3*y + x + 1
+    q = x^5 + 1
+    chain = [-x^3*y - x, x^3*y^2 + x*y, x*y + y^3, x + y^2, y^5 + 1]
+    @test subresultant_chain(p, q, x) == chain
+    @test subresultant_chain(p, q, x; algorithm = :kerber) == chain
+
     # Case 3: Common factor
     g = x^2 + y
     p = g * (x^2 + 2)
