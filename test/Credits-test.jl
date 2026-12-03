@@ -21,8 +21,7 @@ end
   @test keys(cred) == Set([SOFTA, PAPERB])
   @test only(values(cred[SOFTA])) == 1
   site = String(only(keys(cred[SOFTA])))
-  @test occursin("CreditsTest at ", site)
-  @test occursin("Credits-test.jl:", site)
+  @test occursin("CreditsTest at Credits-test.jl:", site)
   @test isempty(cred.traces)
 
   cred = @collect_credits mode = :count (b(1), a(1))
@@ -62,7 +61,9 @@ end
   @test only(values(cred[SOFTA])) == 1000
 
   local tasks
-  cred = @collect_credits tasks = [Threads.@spawn (sleep(0.1); a(1)) for _ in 1:4]
+  go = Threads.Event()
+  cred = @collect_credits tasks = [Threads.@spawn (wait(go); a(1)) for _ in 1:4]
+  notify(go)
   foreach(wait, tasks)
   @test isempty(cred)
 
@@ -75,8 +76,9 @@ end
   @test !isempty(credy) && !isempty(fetch(tx))
 
   local t
-  @collect_credits t = Threads.@spawn (sleep(0.2); a(1))
-  credy = @collect_credits (wait(t); a(1))
+  go2 = Threads.Event()
+  @collect_credits t = Threads.@spawn (wait(go2); a(1))
+  credy = @collect_credits (notify(go2); wait(t); a(1))
   @test !isempty(credy)
 
   file = tempname()
@@ -98,6 +100,15 @@ end
   @test_throws KeyError @collect_credits h()
 
   @test_throws ErrorException @collect_credits (a(1); error("boom"))
+  outer = @collect_credits try
+    @collect_credits (a(1); error("boom"))
+  catch
+  end
+  @test only(values(outer[SOFTA])) == 1
+  h2() = @collect_credits (a(1); return 7)
+  outer = @collect_credits r = h2()
+  @test r == 7
+  @test only(values(outer[SOFTA])) == 1
   @test COLLECTIONS[] === nothing
   @test AbstractAlgebra.Credits.ACTIVE[] == 0
 end

@@ -110,7 +110,9 @@ Record a hit of `C::Credit` if a `@collect_credits` runs. Otherwise do nothing,
 and do not evaluate `C`.
 """
 macro credit(c)
-  site = Site(Symbol("$(__module__) at $(__source__.file):$(__source__.line)"), nothing)
+  # not the absolute path: it differs between machines and names the home directory
+  file = basename(String(something(__source__.file, :none)))
+  site = Site(Symbol("$(__module__) at $file:$(__source__.line)"), nothing)
   return :(ACTIVE[] == 0 || record_credit($(esc(c)), $site); nothing)
 end
 
@@ -131,6 +133,7 @@ function read_credits(file::AbstractString)
   return credits
 end
 
+# JULIA_1_10: remove the last paragraph of this docstring
 """
     cred = @collect_credits [mode = :first] expr
 
@@ -140,6 +143,9 @@ Evaluate `expr` and return the credits it hits, as a `CreditCollection`.
 - `mode = :trace`: also record the stack trace of the first hit at each location.
 Assignments in `expr` stay visible: `@collect_credits r = f()` sets `r`.
 Enclosing `@collect_credits` also receive the hits, each in its own mode.
+
+On Julia 1.10, hits inside `with_logger`, for example in `@test_logs`, are not
+recorded.
 """
 macro collect_credits(args...)
   ex = last(args)
