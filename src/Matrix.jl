@@ -3089,17 +3089,18 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
   n == 0 && return T[]
   n == 1 && return T[deepcopy(A[1, 1])]
 
-  if is_zero_row(A, 1) || is_zero_column(A, 1)
-    return [zero(R) for _ in 1:n]
-  end
+  (is_zero_row(A, 1) || is_zero_column(A, 1)) && return [zero(R) for _ in 1:n]
 
-  A_mat = T[A[i, j] for i in 1:n, j in 1:n] # work on Julia matrix
+  # Work on a Julia matrix: for matrix types storing their entries in C (e.g. Nemo's ZZMatrix and QQMatrix),
+  # every read A[i, j] creates a new object, which slows down the elimination considerably, especially for
+  # sparse matrices and small entries. On a 300 x 300 identity ZZMatrix, Bareiss is 5 to 6 times faster on a
+  # Julia matrix; on a 200 x 200 one, Berkowitz is more than 30 times faster. For generic matrices, both are
+  # equally fast.
+  A_mat = T[A[i, j] for i in 1:n, j in 1:n]
 
   # Bareiss is a Gaussian elimination-style algorithm. It requires an exact integral domain (exact zero tests and
   # divisions) but runs in $\Theta(n^3)$ ring operations.
-  if is_domain_type(T) && is_exact_type(T)
-    return _leading_principal_minors_bareiss!(R, A_mat, n)
-  end
+  (is_domain_type(T) && is_exact_type(T)) && return _leading_principal_minors_bareiss!(R, A_mat, n)
 
   # Berkowitz works over any commutative ring with 1 in $\Theta(n^4)$ ring operations and is division-free
   return _leading_principal_minors_berkowitz(R, A_mat, n)
