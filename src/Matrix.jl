@@ -3212,12 +3212,12 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
 
   # Single step for even n, its divisor is 1
   if is_even(n)
-    if is_zero(A_mat[1, 1]) # move the leftmost nonzero entry of row 1 (the caller checks that there is one)
+    if is_zero_entry(A_mat, 1, 1) # move the leftmost nonzero entry of row 1 (the caller checks that there is one)
       sgn = _bareiss_move_column!(A_mat, cols, findfirst(!is_zero, A_mat[1, :]), 1)
     end
     prev = A_mat[1, 1]
     @inbounds for i in 2:n, j in 2:n
-      A_mat[i, j] = sub!(zero(R), mul!(prod1, prev, A_mat[i, j]), mul!(prod2, A_mat[i, 1], A_mat[1, j]))
+      A_mat[i, j] = sub!(zero(R), mul!(prod1, prev, A_mat[i, j]), mul!(prod2, A_mat[i, 1], A_mat[1, j])) # 2 x 2 det
     end
   end
 
@@ -3231,12 +3231,8 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
     end
 
     # 2. Second pivot c0 = a_{k, k}^{(k-1)} via Eq. (2.12)
-    a_km1_k = A_mat[k - 1, k]
-    a_k_km1 = A_mat[k, k - 1]
-    a_kk = A_mat[k, k]
-
     # For k == 2 the divisor is 1, so the division is skipped and the result must be a fresh object.
-    c0 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, p1, a_kk), mul!(prod2, a_km1_k, a_k_km1))
+    c0 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, p1, A_mat[k, k]), mul!(prod2, A_mat[k - 1, k], A_mat[k, k - 1]))
     if k > 2
       c0 = divexact(c0, prev; check = false)
     end
@@ -3254,58 +3250,53 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
       sgn *= move_sgn
 
       p1 = A_mat[k - 1, k - 1]
-      a_km1_k = A_mat[k - 1, k]
-      a_k_km1 = A_mat[k, k - 1]
-      a_kk = A_mat[k, k]
-      c0 = divexact(p1 * a_kk - a_km1_k * a_k_km1, prev; check = false)
+      c0 = divexact(p1 * A_mat[k, k] - A_mat[k - 1, k] * A_mat[k, k - 1], prev; check = false)
     end
 
     # 4. Compute row cofactors c_{i1}, c_{i2} and update trailing block A_mat[(k + 1):n, (k + 1):n].
     #    Row k does not need to be updated because subsequent macro-steps only read indices >= k + 1.
     for i in (k + 1):n
-      ai_km1 = A_mat[i, k - 1]
-      ai_k = A_mat[i, k]
+      a_i_km1 = A_mat[i, k - 1]
+      a_ik = A_mat[i, k]
 
-      if is_zero(ai_km1) && is_zero(ai_k)
+      if is_zero(a_i_km1) && is_zero(a_ik)
         for j in (k + 1):n
-          aij = A_mat[i, j]
-          if is_zero(aij)
-            A_mat[i, j] = zero(R)
-          else
-            A_mat[i, j] = k == 2 ? aij * c0 : divexact(mul!(prod1, aij, c0), prev; check = false)
+          a_ij = A_mat[i, j]
+          if !is_zero(a_ij)
+            A_mat[i, j] = k == 2 ? a_ij * c0 : divexact(mul!(prod1, a_ij, c0), prev; check = false)
           end
         end
       else
         # ci1 = (a_{k-1, k} * a_{i, k-1} - p1 * a_{i, k}) [/ prev for k > 2]
-        ci1 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, a_km1_k, ai_km1), mul!(prod2, p1, ai_k))
+        ci1 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, A_mat[k - 1, k], a_i_km1), mul!(prod2, p1, a_ik))
         if k > 2
           ci1 = divexact(ci1, prev; check = false)
         end
 
         # ci2 = (a_{k, k-1} * a_{i, k} - a_{k, k} * a_{i, k-1}) [/ prev for k > 2]
-        ci2 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, a_k_km1, ai_k), mul!(prod2, a_kk, ai_km1))
+        ci2 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, A_mat[k, k - 1], a_ik), mul!(prod2, A_mat[k, k], a_i_km1))
         if k > 2
           ci2 = divexact(ci2, prev; check = false)
         end
 
-        ci1_zero = is_zero(ci1)
-        ci2_zero = is_zero(ci2)
+        is_zer_ci1 = is_zero(ci1)
+        is_zer_ci2 = is_zero(ci2)
 
         # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev for k > 2]
         for j in (k + 1):n
-          aij = A_mat[i, j]
-          akj = A_mat[k, j]
-          akm1j = A_mat[k - 1, j]
-
           acc = k == 2 ? zero(R) : zero!(numerator)
-          if !is_zero(aij)
-            acc = addmul!(acc, aij, c0, prod1)
+
+          a_ij = A_mat[i, j]
+          if !is_zero(a_ij)
+            acc = addmul!(acc, a_ij, c0, prod1)
           end
-          if !ci1_zero && !is_zero(akj)
-            acc = addmul!(acc, akj, ci1, prod1)
+          a_kj = A_mat[k, j]
+          if !is_zer_ci1 && !is_zero(a_kj)
+            acc = addmul!(acc, a_kj, ci1, prod1)
           end
-          if !ci2_zero && !is_zero(akm1j)
-            acc = addmul!(acc, akm1j, ci2, prod1)
+          a_km1_j = A_mat[k - 1, j]
+          if !is_zer_ci2 && !is_zero(a_km1_j)
+            acc = addmul!(acc, a_km1_j, ci2, prod1)
           end
           A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
         end
