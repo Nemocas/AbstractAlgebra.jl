@@ -68,7 +68,7 @@ The type of the polynomials themselves can be found via [`mpoly_type`](@ref).
 
 For univariate polynomials see [`poly_ring_type`](@ref).
 
-# Implementation 
+# Implementation
 
 This function is already defined for generic multivariate polynomials (namely `Generic.MPoly{T}`),
 so _needs to be defined only for_ special polynomial rings, _e.g._ those defined by
@@ -1371,6 +1371,649 @@ function derivative(f::MPolyRingElem{T}, x::MPolyRingElem{T}) where T <: RingEle
    return derivative(f, var_index(x))
 end
 
+###############################################################################
+#
+#   Pseudo division
+#
+###############################################################################
+
+@doc raw"""
+    pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement} -> MPolyRingElem{T}
+    pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement} -> MPolyRingElem{T}
+
+Return the pseudoremainder $r$ of $p$ divided by $q$ with respect to the $i$-th variable (or the
+variable $v$), i.e. $\operatorname{lc}(q)^k p = s q + r$ with $\deg(r) < \deg(q)$ for some $s$, where
+$k = \max(\deg(p) - \deg(q) + 1, 0)$ and $\operatorname{lc}$ and $\deg$ refer to that variable.
+The coefficients must lie in an exact ring. If $q = 0$, a `DivideError()` is thrown.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(ZZ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over integers, AbstractAlgebra.Generic.MPoly{BigInt}[x, y])
+
+julia> p = x*y^2 + (x + 1)*y + 3
+x*y^2 + x*y + y + 3
+
+julia> q = (x + 1)*y + (x^3 + 2x + 2)
+x^3 + x*y + 2*x + y + 2
+
+julia> pseudorem(p, q, 1)
+x*y^2 + x*y + y + 3
+
+julia> pseudorem(p, q, y)
+x^7 + 3*x^5 + 2*x^4 + x^3 + 5*x^2 + 4*x + 1
+```
+"""
+function pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement}
+  return __pseudodivrem(p, q, i, false)[2]
+end
+
+function pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+  check_parent(p, v)
+  return pseudorem(p, q, var_index(v))
+end
+
+@doc raw"""
+    pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement} -> Tuple{MPolyRingElem{T}, MPolyRingElem{T}}
+    pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement} -> Tuple{MPolyRingElem{T}, MPolyRingElem{T}}
+
+Return a tuple `(s, r)` consisting of the pseudoquotient $s$ and pseudoremainder $r$ of $p$
+divided by $q$ with respect to the $i$-th variable (or the variable $v$), i.e.
+$\operatorname{lc}(q)^k p = s q + r$ with $\deg(r) < \deg(q)$, where $k = \max(\deg(p) - \deg(q) + 1, 0)$
+and $\operatorname{lc}$ and $\deg$ refer to that variable. The coefficients must lie in an exact ring.
+If $q = 0$, a `DivideError()` is thrown.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(ZZ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over integers, AbstractAlgebra.Generic.MPoly{BigInt}[x, y])
+
+julia> p = x*y^2 + (x + 1)*y + 3
+x*y^2 + x*y + y + 3
+
+julia> q = (x + 1)*y + (x^3 + 2x + 2)
+x^3 + x*y + 2*x + y + 2
+
+julia> pseudodivrem(p, q, 1)
+(0, x*y^2 + x*y + y + 3)
+
+julia> pseudodivrem(p, q, 2)
+(-x^4 + x^2*y - x^2 + x*y + 1, x^7 + 3*x^5 + 2*x^4 + x^3 + 5*x^2 + 4*x + 1)
+```
+"""
+function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement}
+  return __pseudodivrem(p, q, i, true)
+end
+
+function pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement}
+  check_parent(p, v)
+  return pseudodivrem(p, q, var_index(v))
+end
+
+# Returns the pseudoquotient and the pseudoremainder; the pseudoquotient is only computed if with_quo is true
+function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_quo::Bool) where {T <: RingElement}
+  @req is_exact_type(T) "The base ring type must be an exact type"
+  check_parent(p, q)
+  @req i in 1:nvars(parent(p)) "Variable index out of range"
+  is_zero(q) && throw(DivideError())
+
+  deg_q = degree(q, i)
+  deg_p = degree(p, i)
+  quo = zero(p)
+
+  deg_p < deg_q && return quo, deepcopy(p)
+  deg_q == 0 && return (with_quo ? p * q^deg_p : quo), zero(p)
+
+  lc_q = coeff(q, [i], [deg_q])
+  v = gen(parent(p), i)
+
+  delta = deg_p - deg_q + 1
+  actual_muls = 0
+  rem = deepcopy(p)
+
+  # Pre-allocate a temporary polynomial to minimize allocations during the subtraction phase
+  temp = zero(p)
+
+  # In each step, the leading terms of lc_q * rem and term * q cancel. If lc_q has several terms, then it pays off
+  # to omit them, i.e., to use q_tail instead of q and to remove the leading term of rem beforehand.
+  omit_lead = length(lc_q) > 1
+  q_tail = omit_lead ? q - lc_q * v^deg_q : q
+
+  while !is_zero(rem)
+    deg_rem = degree(rem, i)
+    deg_rem < deg_q && break
+
+    lc_rem = coeff(rem, [i], [deg_rem])
+    d = deg_rem - deg_q
+    term = is_zero(d) ? lc_rem : lc_rem * v^d # avoids a multiplication for d = 0
+
+    if omit_lead
+      rem = submul!(rem, lc_rem, v^deg_rem, temp)
+    end
+
+    rem = mul!(rem, lc_q)
+    actual_muls += 1
+
+    rem = submul!(rem, term, q_tail, temp)
+
+    if with_quo
+      quo = addmul!(term, quo, lc_q, temp) # quo * lc_q + term; must be last since it overwrites term
+    end
+  end
+
+  if actual_muls < delta && (with_quo || !is_zero(rem))
+    pad_factor = lc_q^(delta - actual_muls)
+    if with_quo
+      quo = mul!(quo, pad_factor)
+    end
+    if !is_zero(rem)
+      rem = mul!(rem, pad_factor)
+    end
+  end
+
+  return quo, rem
+end
+
+###############################################################################
+#
+#   Subresultants
+#
+###############################################################################
+
+function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :ducos, min_index::Int = 0) where {T <: RingElement}
+  check_parent(f, v)
+  return subresultant_chain(f, g, var_index(v); algorithm, min_index)
+end
+
+@doc raw"""
+    subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos, min_index::Int = 0) where {T <: RingElement}
+    subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :ducos, min_index::Int = 0) where {T <: RingElement}
+
+Return the subresultant chain $S_{m-1}, \dots, S_0$ of $f$ and $g$ with respect to the $i$-th
+variable (or the variable $v$) of their parent ring, where $m$ is the degree of $g$ in that
+variable and $\deg(f) \ge \deg(g)$ is required. Defective and identically zero subresultants are
+included, so the $k$-th entry of the returned vector is $S_{m-k}$. The vector is empty if $m \le 0$.
+
+The keyword `algorithm` selects the method:
+- `:ducos` (default): Ducos' optimized version of the subresultant algorithm, which requires the
+  coefficients to lie in an exact integral domain.
+- `:kerber`: Kerber's algorithm via leading principal minors of matrices derived from the hybrid
+  Bézout matrix (see `leading_principal_minors`), which works over any commutative ring.
+
+With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only $S_{m-1}, \dots, S_k$ are
+computed and returned; both algorithms then stop early.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(QQ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over rationals, AbstractAlgebra.Generic.MPoly{Rational{BigInt}}[x, y])
+
+julia> f = x^4 + y
+x^4 + y
+
+julia> g = x^3 + 1
+x^3 + 1
+
+julia> subresultant_chain(f, g, x)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x + y
+ x - y
+ y^3 + 1
+
+julia> subresultant_chain(f, g, x; algorithm = :kerber)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x + y
+ x - y
+ y^3 + 1
+
+julia> subresultant_chain(f, g, x; min_index = 1)
+2-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x + y
+ x - y
+```
+"""
+function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos, min_index::Int = 0) where {T <: RingElement}
+  _, m = __check_subresultant_args(f, g, i)
+  @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
+  @req min_index in 0:max(0, m - 1) "`min_index` must be between 0 and max(0, deg_i(g) - 1)"
+  if algorithm == :ducos
+    @req is_domain_type(T) "The polynomials must be elements of an integral domain"
+    @req is_exact_type(T) "The polynomials must be elements of an exact domain"
+  end
+
+  m <= 0 && return elem_type(parent(f))[]
+  algorithm == :kerber && return subresultants_top_coefficients(f, g, i, m; min_index)
+  return __subresultant_chain_ducos(f, g, i, min_index)
+end
+
+# Checks the arguments of the subresultant methods and returns the degrees of f and g in the i-th variable
+function __check_subresultant_args(f::MPolyRingElem, g::MPolyRingElem, i::Int)
+  check_parent(f, g)
+  @req i in 1:nvars(parent(f)) "Variable index out of range"
+  n = degree(f, i)
+  m = degree(g, i)
+  @req n >= m "The degree of the first input in the specified variable must at least be that of the second input"
+  return n, m
+end
+
+### Ducos Subresultants ###
+# For details, see the paper 'Optimizations of the Subresultant Algorithm' by Ducos, 2000.
+# DOI: 10.1016/S0022-4049(98)00081-4
+
+# Returns S_{m-1}, ..., S_{min_index}
+# Requires deg_i(f) >= deg_i(g) = m > min_index >= 0
+function __subresultant_chain_ducos(f::P, g::P, i::Int, min_index::Int) where {P <: MPolyRingElem}
+  m = degree(g, i)
+  S = [zero(f) for _ in 1:(m - min_index)] # S[m - j] holds S_j
+
+  d = m
+  s = coeff(g, [i], [m])^(degree(f, i) - m)
+  A = g
+  B = pseudorem(f, -g, i)
+
+  # Here, A is proportional to S_d, B = S_{d-1} and s is the leading coefficient of S_d
+  while !is_zero(B)
+    e = degree(B, i)
+    S[m - d + 1] = B # S_{d-1}, which is defective if e < d - 1
+    e < min_index && break # S_e is not needed
+    C = d - e > 1 ? __lazard_se(A, B, s, i) : B
+    S[m - e] = C # regular S_e
+    e == min_index && break
+
+    # B is proportional to C = S_e, but usually smaller if d - e > 1
+    A, B = B, __ducos_s_e_minus_1(A, B, C, s, i)
+    d = e
+    s = coeff(C, [i], [e])
+  end
+
+  return S
+end
+
+# Dichotomous Lazard: returns S_e for B = S_{d-1} and s = lc(S_d), where d = deg_i(A) and e = deg_i(B)
+# Requires d - e >= 2
+function __lazard_se(A::P, B::P, s::P, i::Int) where {P <: MPolyRingElem}
+  e = degree(B, i)
+  n = degree(A, i) - e - 1
+
+  c_d_1 = coeff(B, [i], [e])
+  c = c_d_1
+
+  temp = zero(A)
+
+  # Dichotomous powering, starting below the leading binary digit of n
+  a = prevpow(2, n)
+  while a > 1
+    a >>= 1
+    c = divexact(mul!(temp, c, c), s)
+    if (n & a) != 0
+      c = divexact(mul!(temp, c, c_d_1), s)
+    end
+  end
+
+  return divexact(mul!(temp, c, B), s)
+end
+
+# Returns S_{e-1} for A proportional to S_d, B = S_{d-1}, C = S_e and s = lc(S_d)
+# Requires deg_i(A) = d > deg_i(B) = e >= 1
+function __ducos_s_e_minus_1(A::P, B::P, C::P, s::P, i::Int) where {P <: MPolyRingElem}
+  d = degree(A, i)
+  e = degree(B, i)
+  v = gen(parent(A), i)
+  v_e = v^e
+  lc_A = coeff(A, [i], [d])
+  c_d_1 = coeff(B, [i], [e])
+  s_e = C === B ? c_d_1 : coeff(C, [i], [e]) # C === B if d - e == 1, see __subresultant_chain_ducos
+
+  # Let H_j be the remainder of s_e * v^j modulo B over the fraction field of the coefficients.
+  # Then D is the sum of a_j * H_j for j < d divided by lc_A, where a_j is the coefficient of v^j in A.
+  D = zero(parent(A))
+  temp = zero(parent(A))
+
+  # H_j has degree < e for j >= e, as the terms of degree e cancel. We omit them, i.e., we use B_tail instead of B.
+  B_tail = B - c_d_1 * v_e
+  H = s_e * v_e - C # H_e
+
+  # H_j = s_e * v^j for j < e, so these j contribute s_e * A_low to D, where A_low are the terms of A of degree < e.
+  # The loop removes the terms of degree e, ..., d - 1 from A_low and adds their contributions a_j * H_j to D.
+  A_low = A - lc_A * v^d
+
+  for j in e:(d - 1)
+    if j > e
+      H = mul!(H, H, v)
+      cf = coeff(H, [i], [e])
+      if !is_zero(cf)
+        H = sub!(H, cf * v_e)
+        H = sub!(H, divexact(mul!(temp, cf, B_tail), c_d_1))
+      end
+    end
+
+    c_Aj = coeff(A, [i], [j])
+    if !is_zero(c_Aj)
+      A_low = submul!(A_low, c_Aj, v^j, temp)
+      D = addmul!(D, c_Aj, H, temp)
+    end
+  end
+
+  D = divexact(addmul!(D, s_e, A_low, temp), lc_A)
+
+  # S_{e-1} = (-1)^(d - e + 1) * (c_d_1 * (v * H_{d-1} + D) - cf * B) / s, where cf is the coefficient of v^e
+  # in v * H_{d-1}. As above, the terms c_d_1 * cf * v^e of both products cancel, so we omit them.
+  H = mul!(H, H, v)
+  cf = coeff(H, [i], [e])
+  H = sub!(H, cf * v_e)
+
+  val = c_d_1 * add!(D, H)
+  val = divexact(submul!(val, cf, B_tail, temp), s)
+
+  return is_odd(d - e + 1) ? -val : val
+end
+
+### Kerber Subresultants ###
+# For details, see the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
+# DOI: 10.1080/00207160802460595
+
+# Reference: M. Kerber (2009), Algorithm 4.1 (SubresViaBezout)
+function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; min_index::Int = 0) where {T <: RingElement}
+  check_parent(f, v)
+  return subresultants_top_coefficients(f, g, var_index(v), s; min_index)
+end
+
+@doc raw"""
+    subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; min_index::Int = 0) where {T <: RingElement}
+    subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; min_index::Int = 0) where {T <: RingElement}
+
+Return the sequence of subresultants $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable
+(or the variable $v$) of their parent ring, truncated to their top $s$ terms (degrees $j$ down to
+$\max(0, j - s + 1)$ for each $S_j$), using an algorithm due to Kerber based on leading principal
+minors of matrices derived from the hybrid Bézout matrix (see `leading_principal_minors`).
+
+Here $m$ denotes the degree of $g$ in the specified variable, with $\deg(f) \ge \deg(g)$ required
+and $1 \le s \le \max(1, m)$. Defective and identically zero subresultants are included; for
+$s = m$ this is the subresultant chain (see `subresultant_chain`). The vector is empty if $m \le 0$.
+
+With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only the truncations of
+$S_{m-1}, \dots, S_k$ are computed and returned.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(QQ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over rationals, AbstractAlgebra.Generic.MPoly{Rational{BigInt}}[x, y])
+
+julia> f = x^4 + y
+x^4 + y
+
+julia> g = x^3 + 1
+x^3 + 1
+
+julia> subresultants_top_coefficients(f, g, x, 1)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ 0
+ x
+ y^3 + 1
+
+julia> subresultants_top_coefficients(f, g, x, 2)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x
+ x - y
+ y^3 + 1
+
+julia> subresultants_top_coefficients(f, g, x, 2; min_index = 1)
+2-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x
+ x - y
+```
+"""
+function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; min_index::Int = 0) where {T <: RingElement}
+  n, m = __check_subresultant_args(f, g, i)
+  R = parent(f)
+  @req s in 1:max(1, m) "The number of top coefficients s must be between 1 and max(1, deg_i(g))"
+  @req min_index in 0:max(0, m - 1) "`min_index` must be between 0 and max(0, deg_i(g) - 1)"
+  m <= 0 && return elem_type(R)[]
+
+  H = __kerber_H_matrix(f, g, i)
+  negate = __kerber_reverse_top_rows!(H, n - m)
+  minors_map = Vector{Vector{elem_type(R)}}(undef, s)
+
+  for j in 1:s
+    S_j = (j == 1 && s == 1) ? H : __kerber_S_matrix(H, j, s) # S_{1,1}(H) = H, so avoid copying H for s = 1
+    N = min(nrows(S_j), n - min_index)
+    minors_map[j] = leading_principal_minors(@view S_j[1:N, 1:N])
+  end
+
+  res = Vector{elem_type(R)}(undef, m - min_index)
+
+  x = gen(R, i)
+  x_powers = Vector{elem_type(R)}(undef, m)
+  x_powers[1] = one(R)
+  for d in 1:(m - 1)
+    x_powers[d + 1] = x_powers[d] * x
+  end
+
+  temp = zero(R)
+  for k in (n - m + 1):(n - min_index)
+    poly = zero(R)
+    max_t = min(s - 1, n - k)
+
+    for t in 0:max_t
+      j_rep = mod1(k + t, s)
+      minor_val = minors_map[j_rep][k]
+      if !is_zero(minor_val)
+        if n == k + t # x_powers[1] = 1, so no multiplication needed
+          poly = add!(poly, minor_val)
+        else
+          poly = addmul!(poly, minor_val, x_powers[n - k - t + 1], temp)
+        end
+      end
+    end
+
+    if xor(k % 4 in (2, 3), negate) # signs are determined mod 4 (cf. discriminants)
+      poly = -poly
+    end
+    res[k - n + m] = poly
+  end
+
+  return res
+end
+
+function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+  check_parent(f, v)
+  return principal_subresultant_coefficients(f, g, var_index(v); algorithm, min_index)
+end
+
+@doc raw"""
+    principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+    principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+
+Return the principal subresultant coefficients $\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_0(f, g)$
+of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their parent ring, where $m$ is the
+degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
+is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$. The vector is empty if $m \le 0$.
+
+The keyword `algorithm` selects the method:
+- `:kerber` (default): leading principal minors of the hybrid Bézout matrix (see
+  `leading_principal_minors`), which works over any commutative ring.
+- `:ducos`: coefficients of the subresultant chain (see `subresultant_chain`), which requires the
+  coefficients to lie in an exact integral domain.
+
+With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only
+$\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_k(f, g)$ are computed and returned.
+
+# Examples
+
+```jldoctest
+julia> R, (x, y) = polynomial_ring(QQ, [:x, :y])
+(Multivariate polynomial ring in 2 variables over rationals, AbstractAlgebra.Generic.MPoly{Rational{BigInt}}[x, y])
+
+julia> f = x^4 + y
+x^4 + y
+
+julia> g = x^3 + 1
+x^3 + 1
+
+julia> principal_subresultant_coefficients(f, g, x)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ 0
+ 1
+ y^3 + 1
+
+julia> principal_subresultant_coefficients(f, g, x; min_index = 1)
+2-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ 0
+ 1
+```
+"""
+function principal_subresultant_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+  n, m = __check_subresultant_args(f, g, i)
+  R = parent(f)
+  @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
+  @req min_index in 0:max(0, m - 1) "`min_index` must be between 0 and max(0, deg_i(g) - 1)"
+
+  if algorithm == :ducos
+    chain = subresultant_chain(f, g, i; algorithm, min_index)
+    return elem_type(R)[coeff(chain[k], [i], [m - k]) for k in eachindex(chain)]
+  end
+
+  m <= 0 && return elem_type(R)[]
+
+  # For s = 1, Kerber's matrix S_{1,1}(H) is H itself
+  H = __kerber_H_matrix(f, g, i)
+  negate = __kerber_reverse_top_rows!(H, n - m)
+  N = n - min_index
+  minors = leading_principal_minors(@view H[1:N, 1:N])
+
+  res = Vector{elem_type(R)}(undef, m - min_index)
+  for k in (n - m + 1):N
+    val = minors[k]
+    if !is_zero(val) && xor(k % 4 in (2, 3), negate)
+      val = -val
+    end
+    res[k - n + m] = val
+  end
+
+  return res
+end
+
+# The first p = n - m rows of H hold shifted coefficients of g, so the leading minors of H of
+# order k < p are zero and fraction-free elimination has to move columns. Reversing these rows
+# makes the leading p x p block triangular, which avoids this, and multiplies the leading minors
+# of order k >= p by (-1)^div(p, 2).
+# Returns whether the sign changes.
+function __kerber_reverse_top_rows!(H::MatElem, p::Int)
+  for r in 1:div(p, 2)
+    swap_rows!(H, r, p + 1 - r)
+  end
+  return is_odd(div(p, 2))
+end
+
+# Reference: M. Kerber (2009), Definition 2.5 & Theorem 2.6
+# Returns the matrix H = J_n * HBez(f, g) (line 3 in Algorithm 4.1)
+function __kerber_H_matrix(f::P, g::P, i::Int) where {P <: MPolyRingElem}
+  R = parent(f)
+  f_coeffs = coefficients(f, i)
+  g_coeffs = coefficients(g, i)
+  n = length(f_coeffs) - 1
+  m = length(g_coeffs) - 1
+
+  H = zero_matrix(R, n, n)
+
+  # Bottom rows of H (rows 1 to n - m of J_n * HBez(f, g))
+  for r in (m + 1):n
+    row_H = n - r + 1
+    shift = n - r
+    for j in 0:m
+      c = g_coeffs[j + 1]
+      if !is_zero(c)
+        col_H = n - (j + shift)
+        H[row_H, col_H] = c
+      end
+    end
+  end
+
+  # Top rows of H (rows n - m + 1 to n of J_n * HBez(f, g)) requires the H_polys which are
+  # computed iteratively via H_{idx}(x) = x*H_{idx-1}(x) + f_{n-idx+1}*x^(n-m)*g(x) - g_{m-idx+1}*f(x)
+  h_coeffs = [zero(R) for _ in 1:n]
+  temp = zero(R)
+  shift_nm = n - m
+
+  for idx in 1:m
+    f_lead = f_coeffs[n - idx + 2] # f_{n - idx + 1}
+    g_lead = g_coeffs[m - idx + 2] # g_{m - idx + 1}
+
+    for p in (n - 1):-1:0
+      acc = zero(R)
+      if p > 0 && !is_zero(h_coeffs[p])
+        acc = add!(acc, h_coeffs[p])
+      end
+      if !is_zero(g_lead)
+        fp = f_coeffs[p + 1]
+        if !is_zero(fp)
+          acc = submul!(acc, g_lead, fp, temp)
+        end
+      end
+      if p >= shift_nm && !is_zero(f_lead)
+        gp = g_coeffs[p - shift_nm + 1]
+        if !is_zero(gp)
+          acc = addmul!(acc, f_lead, gp, temp)
+        end
+      end
+      h_coeffs[p + 1] = acc
+    end
+
+    row_H = n - m + idx
+    for p in 0:(n - 1)
+      c = h_coeffs[p + 1]
+      if !is_zero(c)
+        H[row_H, n - p] = c
+      end
+    end
+  end
+
+  return H
+end
+
+# Reference: M. Kerber (2009), Definitions 4.1 & 4.2
+# Returns the matrix S_{j,s}(A) from Definition 4.2 (2) (line 4 of Algorithm 4.1)
+function __kerber_S_matrix(A::MatElem{T}, j::Int, s::Int) where {T <: RingElement}
+  n = nrows(A)
+  N_js = div(n - j, s)
+
+  dim_S = j + s * N_js
+  R = base_ring(A)
+  S_mat = zero_matrix(R, dim_S, dim_S)
+
+  col_idx = 1
+
+  for i in 0:N_js
+    p = j + s * i
+
+    # 1. Pivot column of the block (positive)
+    for row in 1:dim_S
+      entry = A[row, p]
+      if !is_zero(entry)
+        S_mat[row, col_idx] = entry
+      end
+    end
+    col_idx += 1
+
+    # 2. Trailing columns of the block (negated, in increasing order)
+    start_val = max(1, p - s + 1)
+    for val in start_val:(p - 1)
+      for row in 1:dim_S
+        entry = A[row, val]
+        if !is_zero(entry)
+          S_mat[row, col_idx] = -entry
+        end
+      end
+      col_idx += 1
+    end
+  end
+
+  return S_mat
+end
 
 ###############################################################################
 #

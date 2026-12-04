@@ -3057,6 +3057,301 @@ function minors_iterator_with_position(A::MatElem, k::Int)
 end
 
 @doc raw"""
+    leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
+
+Return a vector containing the $n$ leading principal minors of the square $n \times n$
+matrix $A$, i.e. the determinants of the top-left $k \times k$ submatrices
+$\det(A[1:k, 1:k])$ for $k = 1, \dots, n$.
+
+Over exact integral domains, Bareiss' fraction-free two-step elimination is used, which
+needs $O(n^3)$ ring operations. Over other rings, Berkowitz's division-free algorithm with
+$O(n^4)$ ring operations is used.
+
+# Examples
+
+```jldoctest
+julia> M = ZZ[2 1 0; 1 3 1; 0 1 4]
+[2   1   0]
+[1   3   1]
+[0   1   4]
+
+julia> leading_principal_minors(M)
+3-element Vector{BigInt}:
+  2
+  5
+ 18
+```
+"""
+function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
+  check_square(A)
+  R = base_ring(A)
+  n = nrows(A)
+  n == 0 && return T[]
+  n == 1 && return T[deepcopy(A[1, 1])]
+
+  (is_zero_row(A, 1) || is_zero_column(A, 1)) && return [zero(R) for _ in 1:n]
+
+  # Work on a Julia matrix: for matrix types storing their entries in C (e.g. Nemo's ZZMatrix and QQMatrix),
+  # every read A[i, j] creates a new object, which slows down the elimination considerably, especially for
+  # sparse matrices and small entries. On a 300 x 300 identity ZZMatrix, Bareiss is 5 to 6 times faster on a
+  # Julia matrix; on a 200 x 200 one, Berkowitz is more than 30 times faster. For generic matrices, both are
+  # equally fast.
+  A_mat = T[A[i, j] for i in 1:n, j in 1:n]
+
+  # Bareiss is a Gaussian elimination-style algorithm. It requires an exact integral domain (exact zero tests and
+  # divisions) but runs in $\Theta(n^3)$ ring operations.
+  (is_domain_type(T) && is_exact_type(T)) && return _leading_principal_minors_bareiss!(R, A_mat, n)
+
+  # Berkowitz works over any commutative ring with 1 in $\Theta(n^4)$ ring operations and is division-free
+  return _leading_principal_minors_berkowitz(R, A_mat, n)
+end
+
+# See the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
+# DOI: 10.1080/00207160802460595
+# The following algorithm combines Algorithms 3.1 and 3.2 from that paper
+function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
+  minors = Vector{T}(undef, n)
+  minors[1] = deepcopy(A_mat[1, 1])
+
+  # The leading 1 of the characteristic polynomials and of the first column of T_A is not stored.
+  chi = Vector{T}(undef, n)
+  next_chi = Vector{T}(undef, n)
+  next_v = Vector{T}(undef, n - 1)
+  c_vec = Vector{T}(undef, n) # first column of T_A (Kerber's notation)
+
+  temp = zero(R)
+
+  chi[1] = -A_mat[1, 1]
+
+  # Entries of v, next_v and chi are only read or rebound, never mutated in place (v may alias A_mat).
+  # Only c_vec[k] is mutated, as accumulator of next_chi[k]; it is fresh in step k and read nowhere else.
+  @inbounds for k in 2:n
+    r = k - 1
+
+    v = A_mat[:, k] # holds A_r^{p - 1} * S in pass p (Kerber's notation), only v[1:r] is used
+
+    c_vec[1] = -A_mat[k, k]
+    for p in 1:r
+      # c_vec[p + 1] = -A[k, 1:r] * A[1:r, 1:r]^(p - 1) * A[1:r, k]
+      dot_val = zero(R)
+      for i in 1:r
+        aki = A_mat[k, i]
+        vi = v[i]
+        if !is_zero(aki) && !is_zero(vi)
+          dot_val = submul!(dot_val, aki, vi, temp)
+        end
+      end
+      c_vec[p + 1] = dot_val
+      p == r && break
+
+      for i in 1:r
+        row_dot = zero(R)
+        for j in 1:r
+          aij = A_mat[i, j]
+          vj = v[j]
+          if !is_zero(aij) && !is_zero(vj)
+            row_dot = addmul!(row_dot, aij, vj, temp)
+          end
+        end
+        next_v[i] = row_dot
+      end
+
+      v, next_v = next_v, v
+    end
+
+    # next_chi = T_A * chi, where T_A is lower triangular Toeplitz with first column (1, c_vec)
+    for i in (k == n ? k : 1):k
+      acc = i < k ? c_vec[i] + chi[i] : c_vec[k]
+      for j in 1:(i - 1)
+        ci = c_vec[i - j]
+        chij = chi[j]
+        if !is_zero(ci) && !is_zero(chij)
+          acc = addmul!(acc, ci, chij, temp)
+        end
+      end
+      next_chi[i] = acc
+    end
+
+    chi, next_chi = next_chi, chi
+
+    minors[k] = is_odd(k) ? -chi[k] : chi[k]
+  end
+
+  return minors
+end
+
+# Two-step fraction-free elimination, see Eq. (2.12) in
+# "Sylvester's Identity and Multistep Integer-Preserving Gaussian Elimination" by Bareiss, 1968
+# URL: https://api.semanticscholar.org/CorpusID:121403332
+# Each macro-step performs the elimination steps k - 1 and k at once, with pivots p1 and c0. We only divide by c0
+# (and by the pivot of the single step below).
+# If n is even, then the macro-steps are preceded by a single step, such that the last one always ends at k = n - 1.
+# Otherwise, the last pivot would require the product of two minors of order n - 1, which is expensive for polynomials.
+#
+# Bareiss interchanges rows to avoid zero pivots (Section V and Fig. 3). We move columns instead: If a pivot that we
+# divide by is zero, then we take the leftmost columns that yield nonzero pivots and move them to the front of the
+# unused columns, which otherwise keep their order.
+# If column j of A_mat stems from column cols[j] of A, then the k-th leading principal minor of A is
+# - the pivot of step k up to the sign of cols, if cols[1:k] is a permutation of 1:k,
+# - zero otherwise.
+# For the one-step method, this follows from (the proof of) Theorem 3 in
+# "Fast Computation of the Rank Profile Matrix and the Generalized Bruhat Decomposition"
+# by Dumas, Pernet and Sultan, 2018
+# URL: https://arxiv.org/abs/1601.01798
+# The two-step method makes the same choices, except if p1 = 0 and c0 != 0. Then the one-step method would swap the
+# columns k - 1 and k, whereas we keep their order. This only changes the sign of c0 and of all later entries.
+function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
+  minors = Vector{T}(undef, n)
+  minors[1] = deepcopy(A_mat[1, 1])
+  cols = collect(1:n) # column j of A_mat stems from column cols[j] of A
+  sgn = 1 # sign of the permutation cols
+  prev = one(R) # pivot of step k - 2 (or 1 if k == 2)
+  prod1 = zero(R)
+  prod2 = zero(R)
+  numerator = zero(R)
+
+  # Single step for even n, its divisor is 1
+  if is_even(n)
+    if is_zero_entry(A_mat, 1, 1) # move the leftmost nonzero entry of row 1 (the caller checks that there is one)
+      sgn = _bareiss_move_column!(A_mat, cols, findfirst(!is_zero, A_mat[1, :]), 1)
+    end
+    prev = A_mat[1, 1]
+    @inbounds for i in 2:n, j in 2:n
+      A_mat[i, j] = sub!(zero(R), mul!(prod1, prev, A_mat[i, j]), mul!(prod2, A_mat[i, 1], A_mat[1, j])) # 2 x 2 det
+    end
+  end
+
+  # At the start of macro-step k, A_mat[i, j] = a_{i, j}^{(k - 2)} for i, j >= k - 1,
+  # where a_{i, j}^{(k - 2)} refers to the matrix A with its columns permuted by cols.
+  @inbounds for k in (is_odd(n) ? 2 : 3):2:(n - 1)
+    # 1. First pivot p1 = a_{k-1, k-1}^{(k-2)}. We never divide by it, so it may be zero.
+    p1 = A_mat[k - 1, k - 1]
+    if k > 2
+      minors[k - 1] = _bareiss_pivot_to_minor(p1, cols, k - 1, sgn)
+    end
+
+    # 2. Second pivot c0 = a_{k, k}^{(k-1)} via Eq. (2.12)
+    # For k == 2 the divisor is 1, so the division is skipped and the result must be a fresh object.
+    c0 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, p1, A_mat[k, k]), mul!(prod2, A_mat[k - 1, k], A_mat[k, k - 1]))
+    if k > 2
+      c0 = divexact(c0, prev; check = false)
+    end
+    minors[k] = _bareiss_pivot_to_minor(c0, cols, k, sgn)
+
+    # 3. The next macro-step divides by c0, so move columns if c0 = 0 (if k + 1 == n, there is no next macro-step)
+    if is_zero(c0) && k + 1 < n
+      move_sgn = _bareiss_move_pivot_columns!(A_mat, cols, k)
+      if is_zero(move_sgn) # all remaining minors are zero
+        for s in (k + 1):n
+          minors[s] = zero(R)
+        end
+        return minors
+      end
+      sgn *= move_sgn
+
+      p1 = A_mat[k - 1, k - 1]
+      c0 = divexact(p1 * A_mat[k, k] - A_mat[k - 1, k] * A_mat[k, k - 1], prev; check = false)
+    end
+
+    # 4. Compute row cofactors c_{i1}, c_{i2} and update trailing block A_mat[(k + 1):n, (k + 1):n].
+    #    Row k does not need to be updated because subsequent macro-steps only read indices >= k + 1.
+    for i in (k + 1):n
+      a_i_km1 = A_mat[i, k - 1]
+      a_ik = A_mat[i, k]
+
+      if is_zero(a_i_km1) && is_zero(a_ik)
+        for j in (k + 1):n
+          a_ij = A_mat[i, j]
+          if !is_zero(a_ij)
+            A_mat[i, j] = k == 2 ? a_ij * c0 : divexact(mul!(prod1, a_ij, c0), prev; check = false)
+          end
+        end
+      else
+        # ci1 = (a_{k-1, k} * a_{i, k-1} - p1 * a_{i, k}) [/ prev for k > 2]
+        ci1 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, A_mat[k - 1, k], a_i_km1), mul!(prod2, p1, a_ik))
+        if k > 2
+          ci1 = divexact(ci1, prev; check = false)
+        end
+
+        # ci2 = (a_{k, k-1} * a_{i, k} - a_{k, k} * a_{i, k-1}) [/ prev for k > 2]
+        ci2 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, A_mat[k, k - 1], a_ik), mul!(prod2, A_mat[k, k], a_i_km1))
+        if k > 2
+          ci2 = divexact(ci2, prev; check = false)
+        end
+
+        is_zer_ci1 = is_zero(ci1)
+        is_zer_ci2 = is_zero(ci2)
+
+        # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev for k > 2]
+        for j in (k + 1):n
+          acc = k == 2 ? zero(R) : zero!(numerator)
+
+          a_ij = A_mat[i, j]
+          if !is_zero(a_ij)
+            acc = addmul!(acc, a_ij, c0, prod1)
+          end
+          a_kj = A_mat[k, j]
+          if !is_zer_ci1 && !is_zero(a_kj)
+            acc = addmul!(acc, a_kj, ci1, prod1)
+          end
+          a_km1_j = A_mat[k - 1, j]
+          if !is_zer_ci2 && !is_zero(a_km1_j)
+            acc = addmul!(acc, a_km1_j, ci2, prod1)
+          end
+          A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
+        end
+      end
+    end
+
+    # 5. Update prev to the pivot of step k
+    prev = c0
+  end
+
+  # A_mat[n, n] holds the last pivot after macro-step n - 1 (or after the single step if n == 2)
+  minors[n] = _bareiss_pivot_to_minor(A_mat[n, n], cols, n, sgn)
+
+  return minors
+end
+
+# Return the k-th leading principal minor, where x is the pivot of step k and sgn is the sign of the permutation cols.
+function _bareiss_pivot_to_minor(x::RingElement, cols::Vector{Int}, k::Int, sgn::Int)
+  all(j -> cols[j] <= k, 1:k) || return zero(x)
+  return is_one(sgn) ? x : -x
+end
+
+# Move columns of A_mat such that the pivots of steps k - 1 and k are nonzero.
+# Return the sign of this column permutation, or 0 if all remaining leading principal minors are zero.
+function _bareiss_move_pivot_columns!(A_mat::Matrix, cols::Vector{Int}, k::Int)
+  n = length(cols)
+
+  # Step k - 1: leftmost nonzero entry of row k - 1
+  j1 = findnext(j -> !is_zero(A_mat[k - 1, j]), 1:n, k - 1)
+  j1 === nothing && return 0
+  sgn1 = _bareiss_move_column!(A_mat, cols, j1, k - 1)
+
+  # Step k: leftmost nonzero entry of row k after eliminating its entry in column k - 1
+  p1 = A_mat[k - 1, k - 1]
+  a_k_km1 = A_mat[k, k - 1]
+  j2 = findnext(j -> !is_zero(p1 * A_mat[k, j] - a_k_km1 * A_mat[k - 1, j]), 1:n, k)
+  j2 === nothing && return 0
+
+  # If column k is zero after this elimination, then it is a linear combination of the previous columns,
+  # and any nonzero remaining minor would contain these dependent columns.
+  a_km1_k = A_mat[k - 1, k]
+  all(i -> is_zero(p1 * A_mat[i, k] - A_mat[i, k - 1] * a_km1_k), k:n) && return 0
+  return sgn1 * _bareiss_move_column!(A_mat, cols, j2, k)
+end
+
+# Move column j to position i <= j and shift the columns i, ..., j - 1 to the right by one.
+# Return the sign of this column permutation.
+function _bareiss_move_column!(A_mat::Matrix, cols::Vector{Int}, j::Int, i::Int)
+  order = [j; i:(j - 1)]
+  A_mat[:, i:j] = A_mat[:, order]
+  cols[i:j] = cols[order]
+  return is_odd(j - i) ? -1 : 1
+end
+
+@doc raw"""
     exterior_power(A::MatElem, k::Int) -> MatElem
 
 Return the matrix of the induced map on the `k`-th exterior power. Its entries
@@ -3411,7 +3706,7 @@ function rank_interpolation(A::MatElem{T}) where {T <: PolyRingElem}
    #A zero row or column has degree -1 but lies in no nonzero minor, so it contributes 0.
    if (min_ == n)
       maxdetdeg = sum(max(0, maximum(degree(A[i, j]) for j in 1:m)) for i in 1:n)
-   else 
+   else
       maxdetdeg = sum(max(0, maximum(degree(A[i, j]) for i in 1:n)) for j in 1:m)
    end
    r = 0
@@ -3427,14 +3722,14 @@ function rank_interpolation(A::MatElem{T}) where {T <: PolyRingElem}
       end
       return r
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
       #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
       #d is the smallest natural number such that order(K)^d >= det_deg+1.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg + 1, )))
       @assert order(K)^d >= maxdetdeg + 1
       #d = clog(order(K), ZZ(maxdetdeg+1))
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, var(Kx)) 
+      Lx, _ = polynomial_ring(L, var(Kx))
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation(B)
@@ -3462,14 +3757,14 @@ function rank_interpolation(A::MatElem{T}) where {T <: MPolyRingElem}
    for i = 1:num_vars
       eval_set[i] = evaluation_points(K, maxdetdeg[i]+1)
       if is_empty(eval_set[i])
-         #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
+         #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
          #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
          #d is the smallest natural number such that order(K)^d >= det_deg+1.
          d = Int(ceil(Base.log(BigInt(order(K)), maximum(maxdetdeg)+1)))
          @assert order(K)^d >= maximum(maxdetdeg) + 1
          #d = clog(order(K), ZZ(maximum(maxdetdeg)+1))
          L, l = ext_of_degree(K, d)
-         Lx, _ = polynomial_ring(L, symbols(Kx)) 
+         Lx, _ = polynomial_ring(L, symbols(Kx))
          #The given matrix M is embedded into the space of matrices over Lx
          B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
          return rank_interpolation(B)
@@ -3538,14 +3833,14 @@ function rank_interpolation_mc(A::MatElem{T}, err::Float64) where {T <: PolyRing
          end
       end
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
       #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
       #d is the smallest natural number such that order(K)^d >= det_deg+1.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg*10)))
       #d = clog(order(K), ZZ(maxdetdeg*10))
       @assert order(K)^d >= maxdetdeg*10
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, var(Kx)) 
+      Lx, _ = polynomial_ring(L, var(Kx))
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation_mc(B, err)
@@ -3585,14 +3880,14 @@ function rank_interpolation_mc(A::MatElem{T}, err::Float64) where {T <: MPolyRin
       end
       return r
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg*s holds. 
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg*s holds.
       #In this case a field extension L of K is constructed such that order(L) >= det_deg*s.
       #d is the smallest natural number such that order(K)^d >= det_deg*s.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg*10)))
       #d = clog(order(K), ZZ(maxdetdeg*10))
       @assert order(K)^d >= maxdetdeg*10
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, symbols(Kx)) 
+      Lx, _ = polynomial_ring(L, symbols(Kx))
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation_mc(B, err)
