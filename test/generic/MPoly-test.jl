@@ -1127,6 +1127,45 @@ end
       @test principal_subresultant_coefficients(f, g, 1) == [coeff(chain[k], [1], [m - k]) for k in 1:m]
     end
   end
+
+  @testset "min_index" begin
+    # Only S_{m-1}, ..., S_{min_index} are returned, also if min_index lies inside a degree gap
+    R, (x, y) = polynomial_ring(QQ, [:x, :y])
+    pairs = [(x^5 + x^3*y + x + 1, x^5 + 1), (x^4 + y*x + 1, x^4 + 1), (x^4 + y, x^3 + 1), (x^3*y + x + y, x^2 + y)]
+    for (p, q) in pairs
+      m = degree(q, x)
+      chain = subresultant_chain(p, q, x)
+      pscs = principal_subresultant_coefficients(p, q, x)
+      for k in 0:(m - 1)
+        for alg in (:ducos, :kerber)
+          @test subresultant_chain(p, q, x; algorithm = alg, min_index = k) == chain[1:(m - k)]
+          @test principal_subresultant_coefficients(p, q, 1; algorithm = alg, min_index = k) == pscs[1:(m - k)]
+        end
+        for s in 1:m
+          top = subresultants_top_coefficients(p, q, 1, s)
+          @test subresultants_top_coefficients(p, q, x, s; min_index = k) == top[1:(m - k)]
+        end
+      end
+      for k in (-1, m)
+        @test_throws ArgumentError subresultant_chain(p, q, x; min_index = k)
+        @test_throws ArgumentError principal_subresultant_coefficients(p, q, x; min_index = k)
+        @test_throws ArgumentError subresultants_top_coefficients(p, q, x, 1; min_index = k)
+      end
+    end
+
+    # For m <= 0 only min_index = 0 is allowed
+    E = elem_type(R)[]
+    @test subresultant_chain(x^2 + 1, y + 1, x; min_index = 0) == E
+    @test principal_subresultant_coefficients(x^2 + 1, y + 1, x; min_index = 0) == E
+    @test_throws ArgumentError subresultant_chain(x^2 + 1, y + 1, x; min_index = 1)
+
+    # Kerber over a ring that is not a domain
+    R6, (z,) = polynomial_ring(residue_ring(ZZ, 6)[1], [:z])
+    p6, q6 = z^4 + 2*z^2 + 3*z + 1, z^3 + 5*z + 1
+    chain6 = subresultant_chain(p6, q6, 1; algorithm = :kerber)
+    @test subresultant_chain(p6, q6, 1; algorithm = :kerber, min_index = 2) == chain6[1:1]
+    @test principal_subresultant_coefficients(p6, q6, 1; min_index = 1) == [coeff(chain6[k], [1], [3 - k]) for k in 1:2]
+  end
 end
 
 @testset "Generic.MPoly.divides" begin
