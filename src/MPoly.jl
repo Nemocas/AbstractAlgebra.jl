@@ -1595,7 +1595,7 @@ function __check_subresultant_args(f::MPolyRingElem, g::MPolyRingElem, i::Int)
   @req i in 1:nvars(parent(f)) "Variable index out of range"
   n = degree(f, i)
   m = degree(g, i)
-  @req n >= m "The degree in the specified variable of the second polynomial cannot be strictly larger than the same degree of the first polynomial"
+  @req n >= m "The degree of the first input in the specified variable must at least be that of the second input"
   return n, m
 end
 
