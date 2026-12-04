@@ -1476,6 +1476,11 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
   # Pre-allocate a temporary polynomial to minimize allocations during the subtraction phase
   temp = zero(p)
 
+  # In each step, the leading terms of lc_q * rem and term * q cancel. If lc_q has several terms, then it pays off
+  # to omit them, i.e., to use q_tail instead of q and to remove the leading term of rem beforehand.
+  omit_lead = length(lc_q) > 1
+  q_tail = omit_lead ? q - lc_q * v^deg_q : q
+
   while !is_zero(rem)
     deg_rem = degree(rem, i)
     deg_rem < deg_q && break
@@ -1484,15 +1489,18 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
     d = deg_rem - deg_q
     term = is_zero(d) ? lc_rem : lc_rem * v^d # avoids a multiplication for d = 0
 
+    if omit_lead
+      rem = submul!(rem, lc_rem, v^deg_rem, temp)
+    end
+
     rem = mul!(rem, lc_q)
     actual_muls += 1
 
-    if with_quo
-      quo = mul!(quo, lc_q)
-      quo = add!(quo, term)
-    end
+    rem = submul!(rem, term, q_tail, temp)
 
-    rem = submul!(rem, term, q, temp)
+    if with_quo
+      quo = addmul!(term, quo, lc_q, temp) # quo * lc_q + term; must be last since it overwrites term
+    end
   end
 
   if actual_muls < delta && (with_quo || !is_zero(rem))
