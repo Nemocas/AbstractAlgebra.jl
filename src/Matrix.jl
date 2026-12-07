@@ -3212,8 +3212,8 @@ function __leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) 
 
   # Single step for even n, its divisor is 1
   if is_even(n)
-    if is_zero_entry(A_mat, 1, 1) # move the leftmost nonzero entry of row 1 (the caller checks that there is one)
-      sgn = __bareiss_move_column!(A_mat, cols, findfirst(!is_zero, A_mat[1, :]), 1)
+    if is_zero(A_mat[1, 1]) # move the leftmost nonzero entry of row 1 (the caller checks that there is one)
+      sgn = __bareiss_move_column!(A_mat, cols, findnext(j -> !is_zero(A_mat[1, j]), 1:n, 1), 1)
     end
     prev = A_mat[1, 1]
     @inbounds for i in 2:n, j in 2:n
@@ -3250,7 +3250,10 @@ function __leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) 
       sgn *= move_sgn
 
       p1 = A_mat[k - 1, k - 1]
-      c0 = divexact(p1 * A_mat[k, k] - A_mat[k - 1, k] * A_mat[k, k - 1], prev; check = false)
+      c0 = sub!(k == 2 ? zero(R) : numerator, mul!(prod1, p1, A_mat[k, k]), mul!(prod2, A_mat[k - 1, k], A_mat[k, k - 1]))
+      if k > 2
+        c0 = divexact(c0, prev; check = false)
+      end
     end
 
     # 4. Compute row cofactors c_{i1}, c_{i2} and update trailing block A_mat[(k + 1):n, (k + 1):n].

@@ -1481,10 +1481,8 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
   omit_lead = length(lc_q) > 1
   q_tail = omit_lead ? q - lc_q * v^deg_q : q
 
-  while !is_zero(rem)
-    deg_rem = degree(rem, i)
-    deg_rem < deg_q && break
-
+  deg_rem = deg_p
+  while deg_rem >= deg_q
     lc_rem = coeff(rem, [i], [deg_rem])
     d = deg_rem - deg_q
     term = is_zero(d) ? lc_rem : lc_rem * v^d # avoids a multiplication for d = 0
@@ -1501,6 +1499,7 @@ function __pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int, with_q
     if with_quo
       quo = addmul!(term, quo, lc_q, temp) # quo * lc_q + term; must be last since it overwrites term
     end
+    deg_rem = degree(rem, i) # -1 if rem is zero
   end
 
   if actual_muls < delta && (with_quo || !is_zero(rem))
@@ -1631,8 +1630,12 @@ function __subresultant_chain_ducos(f::P, g::P, i::Int, min_index::Int) where {P
     e = degree(B, i)
     S[m - d + 1] = B # S_{d-1}, which is defective if e < d - 1
     e < min_index && break # S_e is not needed
-    C = d - e > 1 ? __lazard_se(A, B, s, i) : B
-    S[m - e] = C # regular S_e
+    if d - e > 1
+      C = __lazard_se(A, B, s, i)
+      S[m - e] = C # regular S_e
+    else
+      C = B # S_{d-1} is regular
+    end
     e == min_index && break
 
     # B is proportional to C = S_e, but usually smaller if d - e > 1
@@ -1957,7 +1960,7 @@ function __kerber_H_matrix(f::P, g::P, i::Int) where {P <: MPolyRingElem}
 
   H = zero_matrix(R, n, n)
 
-  # Bottom rows of H (rows 1 to n - m of J_n * HBez(f, g))
+  # Rows 1 to n - m of H (the bottom n - m rows of HBez(f, g), reversed by J_n) hold shifted coefficients of g
   for r in (m + 1):n
     row_H = n - r + 1
     shift = n - r
@@ -1970,8 +1973,8 @@ function __kerber_H_matrix(f::P, g::P, i::Int) where {P <: MPolyRingElem}
     end
   end
 
-  # Top rows of H (rows n - m + 1 to n of J_n * HBez(f, g)) requires the H_polys which are
-  # computed iteratively via H_{idx}(x) = x*H_{idx-1}(x) + f_{n-idx+1}*x^(n-m)*g(x) - g_{m-idx+1}*f(x)
+  # Rows n - m + 1 to n of H (the top m rows of HBez(f, g), reversed by J_n) hold the coefficients of the
+  # polynomials H_idx, computed via H_{idx}(x) = x*H_{idx-1}(x) + f_{n-idx+1}*x^(n-m)*g(x) - g_{m-idx+1}*f(x)
   h_coeffs = [zero(R) for _ in 1:n]
   temp = zero(R)
   shift_nm = n - m
