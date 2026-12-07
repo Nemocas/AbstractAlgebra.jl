@@ -1585,8 +1585,20 @@ function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; al
   end
 
   m <= 0 && return elem_type(parent(f))[]
-  algorithm == :kerber && return subresultants_top_coefficients(f, g, i, m; min_index)
+  algorithm == :kerber && return subresultants_top_terms(f, g, i, m; algorithm = :kerber, min_index)
   return __subresultant_chain_ducos(f, g, i, min_index)
+end
+
+# Returns the sum of the terms of p whose degree in the i-th variable is at least d
+function __terms_of_degree_at_least(p::MPolyRingElem, i::Int, d::Int)
+  d <= 0 && return p
+  ctx = MPolyBuildCtx(parent(p))
+  for (c, e) in zip(coefficients(p), exponent_vectors(p))
+    if e[i] >= d
+      push_term!(ctx, c, e)
+    end
+  end
+  return finish(ctx)
 end
 
 # Checks the arguments of the subresultant methods and returns the degrees of f and g in the i-th variable
@@ -1715,24 +1727,29 @@ end
 # For details, see the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
 # DOI: 10.1080/00207160802460595
 
-# Reference: M. Kerber (2009), Algorithm 4.1 (SubresViaBezout)
-function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; min_index::Int = 0) where {T <: RingElement}
+function subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
   check_parent(f, v)
-  return subresultants_top_coefficients(f, g, var_index(v), s; min_index)
+  return subresultants_top_terms(f, g, var_index(v), s; algorithm, min_index)
 end
 
 @doc raw"""
-    subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; min_index::Int = 0) where {T <: RingElement}
-    subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; min_index::Int = 0) where {T <: RingElement}
+    subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+    subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
 
 Return the sequence of subresultants $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable
 (or the variable $v$) of their parent ring, truncated to their top $s$ terms (degrees $j$ down to
-$\max(0, j - s + 1)$ for each $S_j$), using an algorithm due to Kerber based on leading principal
-minors of matrices derived from the hybrid Bézout matrix (see `leading_principal_minors`).
+$\max(0, j - s + 1)$ for each $S_j$).
 
 Here $m$ denotes the degree of $g$ in the specified variable, with $\deg(f) \ge \deg(g)$ required
 and $1 \le s \le \max(1, m)$. Defective and identically zero subresultants are included; for
 $s = m$ this is the subresultant chain (see `subresultant_chain`). The vector is empty if $m \le 0$.
+
+The keyword `algorithm` selects the method:
+- `:kerber` (default): Kerber's algorithm via leading principal minors of matrices derived from the
+  hybrid Bézout matrix (see `leading_principal_minors`), which works over any commutative ring and
+  only computes the requested terms.
+- `:ducos`: the subresultant chain by Ducos' algorithm (see `subresultant_chain`), truncated
+  afterwards, which requires the coefficients to lie in an exact integral domain.
 
 With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only the truncations of
 $S_{m-1}, \dots, S_k$ are computed and returned.
@@ -1749,31 +1766,49 @@ x^4 + y
 julia> g = x^3 + 1
 x^3 + 1
 
-julia> subresultants_top_coefficients(f, g, x, 1)
+julia> subresultants_top_terms(f, g, x, 1)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  0
  x
  y^3 + 1
 
-julia> subresultants_top_coefficients(f, g, x, 2)
+julia> subresultants_top_terms(f, g, x, 2)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x
  x - y
  y^3 + 1
 
-julia> subresultants_top_coefficients(f, g, x, 2; min_index = 1)
+julia> subresultants_top_terms(f, g, x, 2; min_index = 1)
 2-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x
  x - y
+
+julia> subresultants_top_terms(f, g, x, 2; algorithm = :ducos)
+3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
+ -x
+ x - y
+ y^3 + 1
 ```
 """
-function subresultants_top_coefficients(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; min_index::Int = 0) where {T <: RingElement}
+function subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
   n, m = __check_subresultant_args(f, g, i)
   R = parent(f)
-  @req s in 1:max(1, m) "The number of top coefficients s must be between 1 and max(1, deg_i(g))"
+  @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
+  @req s in 1:max(1, m) "The number of top terms s must be between 1 and max(1, deg_i(g))"
   @req min_index in 0:max(0, m - 1) "`min_index` must be between 0 and max(0, deg_i(g) - 1)"
+  if algorithm == :ducos
+    @req is_domain_type(T) "The polynomials must be elements of an integral domain"
+    @req is_exact_type(T) "The polynomials must be elements of an exact domain"
+  end
   m <= 0 && return elem_type(R)[]
 
+  if algorithm == :ducos
+    # The k-th entry is S_j with j = m - k; keep its terms of degree at least j - s + 1
+    chain = __subresultant_chain_ducos(f, g, i, min_index)
+    return elem_type(R)[__terms_of_degree_at_least(chain[k], i, m - k - s + 1) for k in eachindex(chain)]
+  end
+
+  # Reference: M. Kerber (2009), Algorithm 4.1 (SubresViaBezout)
   H = __kerber_H_matrix(f, g, i)
   negate = __kerber_reverse_top_rows!(H, n - m)
   minors_map = Vector{Vector{elem_type(R)}}(undef, s)
@@ -1831,7 +1866,9 @@ end
 Return the principal subresultant coefficients $\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_0(f, g)$
 of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their parent ring, where $m$ is the
 degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
-is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$. The vector is empty if $m \le 0$.
+is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$. Equivalently, these are the
+coefficients $\operatorname{sres}_j(f, g)$ of the top terms $\operatorname{sres}_j(f, g) x_i^j$
+returned by `subresultants_top_terms(f, g, i, 1)`. The vector is empty if $m \le 0$.
 
 The keyword `algorithm` selects the method:
 - `:kerber` (default): leading principal minors of the hybrid Bézout matrix (see
