@@ -3315,7 +3315,8 @@ end
 
 # Return the k-th leading principal minor, where x is the pivot of step k and sgn is the sign of the permutation cols.
 function __bareiss_pivot_to_minor(x::RingElement, cols::Vector{Int}, k::Int, sgn::Int)
-  all(j -> cols[j] <= k, 1:k) || return zero(x)
+  # A zero pivot may be an untouched entry of the input matrix, so return a fresh zero
+  (is_zero(x) || !all(j -> cols[j] <= k, 1:k)) && return zero(x)
   return is_one(sgn) ? x : -x
 end
 

@@ -2071,6 +2071,12 @@ end
    @test_throws DomainError leading_principal_minors(zero_matrix(ZZ, 2, 3))
    @test leading_principal_minors(matrix(RealField, [2 1; 1 3])) == RealField.([2, 5])
 
+   # The minors share no objects with the input
+   for A in (matrix(ZZ, [1 0 0; 0 1 0; 0 0 0]), matrix(ZZ, [0 1 0 0 0; 1 0 0 0 0; 0 0 0 1 0; 0 0 1 0 0; 0 0 0 0 0]))
+      entries = [A[i, j] for i in 1:nrows(A), j in 1:ncols(A)]
+      @test !any(x -> any(y -> x === y, entries), leading_principal_minors(A))
+   end
+
    # Larger matrices (n >= 6, even and odd n) including zero leading minors (single, consecutive,
    # M_{n-1} for odd n, and zero rows/columns of a reduced block); the expected values are
    # [det(A[1:k, 1:k]) for k in 1:n]
