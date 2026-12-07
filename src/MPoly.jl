@@ -1585,7 +1585,7 @@ function subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; al
   end
 
   m <= 0 && return elem_type(parent(f))[]
-  algorithm == :kerber && return subresultants_top_terms(f, g, i, m; algorithm = :kerber, min_index)
+  algorithm == :kerber && return subresultant_top_terms(f, g, i, m; algorithm = :kerber, min_index)
   return __subresultant_chain_ducos(f, g, i, min_index)
 end
 
@@ -1727,14 +1727,14 @@ end
 # For details, see the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
 # DOI: 10.1080/00207160802460595
 
-function subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+function subresultant_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
   check_parent(f, v)
-  return subresultants_top_terms(f, g, var_index(v), s; algorithm, min_index)
+  return subresultant_top_terms(f, g, var_index(v), s; algorithm, min_index)
 end
 
 @doc raw"""
-    subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
-    subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+    subresultant_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+    subresultant_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
 
 Return the sequence of subresultants $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable
 (or the variable $v$) of their parent ring, truncated to their top $s$ terms (degrees $j$ down to
@@ -1766,31 +1766,31 @@ x^4 + y
 julia> g = x^3 + 1
 x^3 + 1
 
-julia> subresultants_top_terms(f, g, x, 1)
+julia> subresultant_top_terms(f, g, x, 1)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  0
  x
  y^3 + 1
 
-julia> subresultants_top_terms(f, g, x, 2)
+julia> subresultant_top_terms(f, g, x, 2)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x
  x - y
  y^3 + 1
 
-julia> subresultants_top_terms(f, g, x, 2; min_index = 1)
+julia> subresultant_top_terms(f, g, x, 2; min_index = 1)
 2-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x
  x - y
 
-julia> subresultants_top_terms(f, g, x, 2; algorithm = :ducos)
+julia> subresultant_top_terms(f, g, x, 2; algorithm = :ducos)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x
  x - y
  y^3 + 1
 ```
 """
-function subresultants_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
+function subresultant_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
   n, m = __check_subresultant_args(f, g, i)
   R = parent(f)
   @req algorithm in (:ducos, :kerber) "The algorithm must be :ducos or :kerber"
@@ -1868,7 +1868,7 @@ of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their parent ring
 degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
 is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$. Equivalently, these are the
 coefficients $\operatorname{sres}_j(f, g)$ of the top terms $\operatorname{sres}_j(f, g) x_i^j$
-returned by `subresultants_top_terms(f, g, i, 1)`. The vector is empty if $m \le 0$.
+returned by `subresultant_top_terms(f, g, i, 1)`. The vector is empty if $m \le 0$.
 
 The keyword `algorithm` selects the method:
 - `:kerber` (default): leading principal minors of the hybrid Bézout matrix (see
@@ -2022,30 +2022,30 @@ function __kerber_S_matrix(A::MatElem{T}, j::Int, s::Int) where {T <: RingElemen
   R = base_ring(A)
   S_mat = zero_matrix(R, dim_S, dim_S)
 
-  col_idx = 1
+  S_col = 1
 
-  for i in 0:N_js
-    p = j + s * i
+  for block in 0:N_js
+    pivot_col = j + s * block
 
     # 1. Pivot column of the block (positive)
     for row in 1:dim_S
-      entry = A[row, p]
+      entry = A[row, pivot_col]
       if !is_zero(entry)
-        S_mat[row, col_idx] = entry
+        S_mat[row, S_col] = entry
       end
     end
-    col_idx += 1
+    S_col += 1
 
     # 2. Trailing columns of the block (negated, in increasing order)
-    start_val = max(1, p - s + 1)
-    for val in start_val:(p - 1)
+    first_col = max(1, pivot_col - s + 1)
+    for col in first_col:(pivot_col - 1)
       for row in 1:dim_S
-        entry = A[row, val]
+        entry = A[row, col]
         if !is_zero(entry)
-          S_mat[row, col_idx] = -entry
+          S_mat[row, S_col] = -entry
         end
       end
-      col_idx += 1
+      S_col += 1
     end
   end
 

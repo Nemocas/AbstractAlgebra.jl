@@ -3100,16 +3100,16 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
 
   # Bareiss is a Gaussian elimination-style algorithm. It requires an exact integral domain (exact zero tests and
   # divisions) but runs in $\Theta(n^3)$ ring operations.
-  (is_domain_type(T) && is_exact_type(T)) && return _leading_principal_minors_bareiss!(R, A_mat, n)
+  (is_domain_type(T) && is_exact_type(T)) && return __leading_principal_minors_bareiss!(R, A_mat, n)
 
   # Berkowitz works over any commutative ring with 1 in $\Theta(n^4)$ ring operations and is division-free
-  return _leading_principal_minors_berkowitz(R, A_mat, n)
+  return __leading_principal_minors_berkowitz(R, A_mat, n)
 end
 
 # See the paper 'Division-Free Computation of Subresultants Using Bezout Matrices' by Kerber, 2009.
 # DOI: 10.1080/00207160802460595
 # The following algorithm combines Algorithms 3.1 and 3.2 from that paper
-function _leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
+function __leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
   minors = Vector{T}(undef, n)
   minors[1] = deepcopy(A_mat[1, 1])
 
@@ -3200,7 +3200,7 @@ end
 # URL: https://arxiv.org/abs/1601.01798
 # The two-step method makes the same choices, except if p1 = 0 and c0 != 0. Then the one-step method would swap the
 # columns k - 1 and k, whereas we keep their order. This only changes the sign of c0 and of all later entries.
-function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
+function __leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) where {T <: RingElement}
   minors = Vector{T}(undef, n)
   minors[1] = deepcopy(A_mat[1, 1])
   cols = collect(1:n) # column j of A_mat stems from column cols[j] of A
@@ -3213,7 +3213,7 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
   # Single step for even n, its divisor is 1
   if is_even(n)
     if is_zero_entry(A_mat, 1, 1) # move the leftmost nonzero entry of row 1 (the caller checks that there is one)
-      sgn = _bareiss_move_column!(A_mat, cols, findfirst(!is_zero, A_mat[1, :]), 1)
+      sgn = __bareiss_move_column!(A_mat, cols, findfirst(!is_zero, A_mat[1, :]), 1)
     end
     prev = A_mat[1, 1]
     @inbounds for i in 2:n, j in 2:n
@@ -3227,7 +3227,7 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
     # 1. First pivot p1 = a_{k-1, k-1}^{(k-2)}. We never divide by it, so it may be zero.
     p1 = A_mat[k - 1, k - 1]
     if k > 2
-      minors[k - 1] = _bareiss_pivot_to_minor(p1, cols, k - 1, sgn)
+      minors[k - 1] = __bareiss_pivot_to_minor(p1, cols, k - 1, sgn)
     end
 
     # 2. Second pivot c0 = a_{k, k}^{(k-1)} via Eq. (2.12)
@@ -3236,11 +3236,11 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
     if k > 2
       c0 = divexact(c0, prev; check = false)
     end
-    minors[k] = _bareiss_pivot_to_minor(c0, cols, k, sgn)
+    minors[k] = __bareiss_pivot_to_minor(c0, cols, k, sgn)
 
     # 3. The next macro-step divides by c0, so move columns if c0 = 0 (if k + 1 == n, there is no next macro-step)
     if is_zero(c0) && k + 1 < n
-      move_sgn = _bareiss_move_pivot_columns!(A_mat, cols, k)
+      move_sgn = __bareiss_move_pivot_columns!(A_mat, cols, k)
       if is_zero(move_sgn) # all remaining minors are zero
         for s in (k + 1):n
           minors[s] = zero(R)
@@ -3279,8 +3279,8 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
           ci2 = divexact(ci2, prev; check = false)
         end
 
-        is_zer_ci1 = is_zero(ci1)
-        is_zer_ci2 = is_zero(ci2)
+        ci1_is_zero = is_zero(ci1)
+        ci2_is_zero = is_zero(ci2)
 
         # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev for k > 2]
         for j in (k + 1):n
@@ -3291,11 +3291,11 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
             acc = addmul!(acc, a_ij, c0, prod1)
           end
           a_kj = A_mat[k, j]
-          if !is_zer_ci1 && !is_zero(a_kj)
+          if !ci1_is_zero && !is_zero(a_kj)
             acc = addmul!(acc, a_kj, ci1, prod1)
           end
           a_km1_j = A_mat[k - 1, j]
-          if !is_zer_ci2 && !is_zero(a_km1_j)
+          if !ci2_is_zero && !is_zero(a_km1_j)
             acc = addmul!(acc, a_km1_j, ci2, prod1)
           end
           A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
@@ -3308,26 +3308,26 @@ function _leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) w
   end
 
   # A_mat[n, n] holds the last pivot after macro-step n - 1 (or after the single step if n == 2)
-  minors[n] = _bareiss_pivot_to_minor(A_mat[n, n], cols, n, sgn)
+  minors[n] = __bareiss_pivot_to_minor(A_mat[n, n], cols, n, sgn)
 
   return minors
 end
 
 # Return the k-th leading principal minor, where x is the pivot of step k and sgn is the sign of the permutation cols.
-function _bareiss_pivot_to_minor(x::RingElement, cols::Vector{Int}, k::Int, sgn::Int)
+function __bareiss_pivot_to_minor(x::RingElement, cols::Vector{Int}, k::Int, sgn::Int)
   all(j -> cols[j] <= k, 1:k) || return zero(x)
   return is_one(sgn) ? x : -x
 end
 
 # Move columns of A_mat such that the pivots of steps k - 1 and k are nonzero.
 # Return the sign of this column permutation, or 0 if all remaining leading principal minors are zero.
-function _bareiss_move_pivot_columns!(A_mat::Matrix, cols::Vector{Int}, k::Int)
+function __bareiss_move_pivot_columns!(A_mat::Matrix, cols::Vector{Int}, k::Int)
   n = length(cols)
 
   # Step k - 1: leftmost nonzero entry of row k - 1
   j1 = findnext(j -> !is_zero(A_mat[k - 1, j]), 1:n, k - 1)
   j1 === nothing && return 0
-  sgn1 = _bareiss_move_column!(A_mat, cols, j1, k - 1)
+  sgn1 = __bareiss_move_column!(A_mat, cols, j1, k - 1)
 
   # Step k: leftmost nonzero entry of row k after eliminating its entry in column k - 1
   p1 = A_mat[k - 1, k - 1]
@@ -3339,12 +3339,12 @@ function _bareiss_move_pivot_columns!(A_mat::Matrix, cols::Vector{Int}, k::Int)
   # and any nonzero remaining minor would contain these dependent columns.
   a_km1_k = A_mat[k - 1, k]
   all(i -> is_zero(p1 * A_mat[i, k] - A_mat[i, k - 1] * a_km1_k), k:n) && return 0
-  return sgn1 * _bareiss_move_column!(A_mat, cols, j2, k)
+  return sgn1 * __bareiss_move_column!(A_mat, cols, j2, k)
 end
 
 # Move column j to position i <= j and shift the columns i, ..., j - 1 to the right by one.
 # Return the sign of this column permutation.
-function _bareiss_move_column!(A_mat::Matrix, cols::Vector{Int}, j::Int, i::Int)
+function __bareiss_move_column!(A_mat::Matrix, cols::Vector{Int}, j::Int, i::Int)
   order = [j; i:(j - 1)]
   A_mat[:, i:j] = A_mat[:, order]
   cols[i:j] = cols[order]
