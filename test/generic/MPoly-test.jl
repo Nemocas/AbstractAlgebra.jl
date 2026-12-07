@@ -907,9 +907,9 @@ end
     @test_throws ArgumentError subresultant_chain(x_nd^2, x_nd, 1)
     @test subresultant_chain(x_nd^2 + 2, 3*x_nd + 1, 1; algorithm = :kerber) == [one(R_nondom)]
     @test principal_subresultant_coefficients(x_nd^2 + 2, 3*x_nd + 1, 1) == [one(R_nondom)]
-    @test subresultants_top_terms(x_nd^2 + 2, 3*x_nd + 1, 1, 1) == [one(R_nondom)]
-    @test_throws ArgumentError subresultants_top_terms(x_nd^2 + 2, 3*x_nd + 1, 1, 1; algorithm = :ducos)
-    @test_throws ArgumentError subresultants_top_terms(x_nd^2, one(R_nondom), 1, 1; algorithm = :ducos)
+    @test subresultant_top_terms(x_nd^2 + 2, 3*x_nd + 1, 1, 1) == [one(R_nondom)]
+    @test_throws ArgumentError subresultant_top_terms(x_nd^2 + 2, 3*x_nd + 1, 1, 1; algorithm = :ducos)
+    @test_throws ArgumentError subresultant_top_terms(x_nd^2, one(R_nondom), 1, 1; algorithm = :ducos)
 
     R_inexact, (x_in,) = polynomial_ring(RealField, [:x])
     @test_throws ArgumentError pseudorem(x_in^2, x_in, 1)
@@ -926,17 +926,17 @@ end
     # Test degree condition errors on index and generator
     @test_throws ArgumentError subresultant_chain(q, p, x)
     @test_throws ArgumentError principal_subresultant_coefficients(q, p, x)
-    @test_throws ArgumentError subresultants_top_terms(q, p, x, 1)
+    @test_throws ArgumentError subresultant_top_terms(q, p, x, 1)
     @test_throws ArgumentError subresultant_chain(p, q, 6)
     @test_throws ArgumentError principal_subresultant_coefficients(p, q, 6)
-    @test_throws ArgumentError subresultants_top_terms(p, q, 6, 1)
+    @test_throws ArgumentError subresultant_top_terms(p, q, 6, 1)
     @test_throws ArgumentError subresultant_chain(p, q, x; algorithm = :foo)
     @test_throws ArgumentError principal_subresultant_coefficients(p, q, x; algorithm = :foo)
-    @test_throws ArgumentError subresultants_top_terms(p, q, x, 1; algorithm = :foo)
+    @test_throws ArgumentError subresultant_top_terms(p, q, x, 1; algorithm = :foo)
 
     # Test invalid truncation parameter s
-    @test_throws ArgumentError subresultants_top_terms(p, q, 1, 0)
-    @test_throws ArgumentError subresultants_top_terms(p, q, x, 5)
+    @test_throws ArgumentError subresultant_top_terms(p, q, 1, 0)
+    @test_throws ArgumentError subresultant_top_terms(p, q, x, 5)
 
     # Test zero and constant inputs (m <= 0)
     @test subresultant_chain(zero(R), zero(R), x) == E
@@ -944,12 +944,12 @@ end
     for alg in (:ducos, :kerber)
       @test principal_subresultant_coefficients(p, zero(R), x; algorithm = alg) == E
     end
-    @test subresultants_top_terms(p, a + 1, x, 1) == E
+    @test subresultant_top_terms(p, a + 1, x, 1) == E
 
     # Test parent mismatch errors on variable generator
     R_other, (v_other,) = polynomial_ring(QQ, [:v_other])
     @test_throws ErrorException subresultant_chain(p, q, v_other)
-    @test_throws ErrorException subresultants_top_terms(p, q, v_other, 1)
+    @test_throws ErrorException subresultant_top_terms(p, q, v_other, 1)
     @test_throws ErrorException principal_subresultant_coefficients(p, q, v_other)
 
     # Regular sequence in x (m = 4)
@@ -964,8 +964,8 @@ end
     # Verify top-s truncation matches extracting the highest s terms of each S_j (s = 4 is chain_k)
     for s in 1:3
       expected_trunc = [sum(coeff(chain_k[j], [1], [d]) * x^d for d in max(0, 4 - j - s + 1):(4 - j)) for j in 1:4]
-      @test subresultants_top_terms(p, q, 1, s) == expected_trunc
-      @test subresultants_top_terms(p, q, 1, s; algorithm = :ducos) == expected_trunc
+      @test subresultant_top_terms(p, q, 1, s) == expected_trunc
+      @test subresultant_top_terms(p, q, 1, s; algorithm = :ducos) == expected_trunc
     end
 
     # In a, p and q both have degree 1, so swapping them negates the chain
@@ -993,8 +993,8 @@ end
     # Defective subresultants have zero principal subresultant coefficients
     @test principal_subresultant_coefficients(p, q, 1) == [zero(R), zero(R), -y^3, y^4]
     @test principal_subresultant_coefficients(p, q, 1; algorithm = :ducos) == [zero(R), zero(R), -y^3, y^4]
-    @test subresultants_top_terms(p, q, 1, 1) == [zero(R), zero(R), -x*y^3, y^4]
-    @test subresultants_top_terms(p, q, 1, 3) == [-x*y, zero(R), -x*y^3, y^4]
+    @test subresultant_top_terms(p, q, 1, 1) == [zero(R), zero(R), -x*y^3, y^4]
+    @test subresultant_top_terms(p, q, 1, 3) == [-x*y, zero(R), -x*y^3, y^4]
 
     # Case 2a: Unequal degrees with defective step
     p = x^4 + y
@@ -1003,8 +1003,8 @@ end
     @test subresultant_chain(p, q, x) == chain
     @test subresultant_chain(p, q, x; algorithm = :kerber) == chain
     @test principal_subresultant_coefficients(p, q, x) == [zero(R), one(R), y^3 + 1]
-    @test subresultants_top_terms(p, q, x, 1) == [zero(R), x, y^3 + 1]
-    @test subresultants_top_terms(p, q, x, 2) == [-x, x - y, y^3 + 1]
+    @test subresultant_top_terms(p, q, x, 1) == [zero(R), x, y^3 + 1]
+    @test subresultant_top_terms(p, q, x, 2) == [-x, x - y, y^3 + 1]
 
     # The result does not share objects with the inputs
     p_copy, q_copy = deepcopy(p), deepcopy(q)
@@ -1022,8 +1022,8 @@ end
     @test subresultant_chain(p, q, x) == chain
     @test subresultant_chain(p, q, x; algorithm = :kerber) == chain
     @test principal_subresultant_coefficients(p, q, x) == [zero(R), zero(R), zero(R), one(R), y^5 + y^2 + 1]
-    @test subresultants_top_terms(p, q, x, 2) == [zero(R), zero(R), zero(R), x - y, y^5 + y^2 + 1]
-    @test subresultants_top_terms(p, q, x, 4) == [-x, zero(R), zero(R), x - y, y^5 + y^2 + 1]
+    @test subresultant_top_terms(p, q, x, 2) == [zero(R), zero(R), zero(R), x - y, y^5 + y^2 + 1]
+    @test subresultant_top_terms(p, q, x, 4) == [-x, zero(R), zero(R), x - y, y^5 + y^2 + 1]
 
     # Case 2c: Defective subresultant after a regular step
     @test subresultant_chain(x^5 + x^3 + x + y, x^4 + 1, x) == [x^3 + y, -x*y + 1, x*y^2 - y, y^4 + 1]
@@ -1047,7 +1047,7 @@ end
     @test chain_d == chain_k
     @test chain_d == [(y^2 + 2)*g, zero(R), zero(R)]
     @test pscs == [y^2 + 2, zero(R), zero(R)]
-    @test subresultants_top_terms(p, q, 1, 2) == [(y^2 + 2)*x^2, zero(R), zero(R)]
+    @test subresultant_top_terms(p, q, 1, 2) == [(y^2 + 2)*x^2, zero(R), zero(R)]
 
     # q divides p and p == q: all subresultants vanish
     for alg in (:ducos, :kerber)
@@ -1081,11 +1081,11 @@ end
                6*a^2 - 6*a*b + a + b + 3
     @test pscs[end] == expected_res
     @test chain == subresultant_chain(p, q, x)
-    @test subresultants_top_terms(p, q, x, 1) == [pscs[j] * x^(3 - j) for j in 1:3]
+    @test subresultant_top_terms(p, q, x, 1) == [pscs[j] * x^(3 - j) for j in 1:3]
 
     # Verify s = 2 retains the top two terms of S_2, S_1, and all of S_0
     top2 = [coeff(chain[1], [x], [2]) * x^2 + coeff(chain[1], [x], [1]) * x, chain[2], chain[3]]
-    @test subresultants_top_terms(p, q, x, 2) == top2
+    @test subresultant_top_terms(p, q, x, 2) == top2
 
     # Equal degrees n == m > 1
     p_eq = (a + 1)*x^3 + b*x^2 + x + 1
@@ -1147,17 +1147,17 @@ end
           @test principal_subresultant_coefficients(p, q, 1; algorithm = alg, min_index = k) == pscs[1:(m - k)]
         end
         for s in 1:m
-          top = subresultants_top_terms(p, q, 1, s)
-          @test subresultants_top_terms(p, q, 1, s; algorithm = :ducos) == top
+          top = subresultant_top_terms(p, q, 1, s)
+          @test subresultant_top_terms(p, q, 1, s; algorithm = :ducos) == top
           for alg in (:ducos, :kerber)
-            @test subresultants_top_terms(p, q, x, s; algorithm = alg, min_index = k) == top[1:(m - k)]
+            @test subresultant_top_terms(p, q, x, s; algorithm = alg, min_index = k) == top[1:(m - k)]
           end
         end
       end
       for k in (-1, m)
         @test_throws ArgumentError subresultant_chain(p, q, x; min_index = k)
         @test_throws ArgumentError principal_subresultant_coefficients(p, q, x; min_index = k)
-        @test_throws ArgumentError subresultants_top_terms(p, q, x, 1; min_index = k)
+        @test_throws ArgumentError subresultant_top_terms(p, q, x, 1; min_index = k)
       end
     end
 
