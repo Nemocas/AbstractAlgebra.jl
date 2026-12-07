@@ -583,7 +583,7 @@ export sub
 export sub!
 export submul!
 export subresultant_chain
-export subresultants_top_terms
+export subresultant_top_terms
 export subst
 export summands
 export supermodule
