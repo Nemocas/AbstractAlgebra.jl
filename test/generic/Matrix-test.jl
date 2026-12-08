@@ -2077,9 +2077,8 @@ end
       @test !any(x -> any(y -> x === y, entries), leading_principal_minors(A))
    end
 
-   # Larger matrices (n >= 6, even and odd n) including zero leading minors (single, consecutive,
-   # M_{n-1} for odd n, and zero rows/columns of a reduced block); the expected values are
-   # [det(A[1:k, 1:k]) for k in 1:n]
+   # Larger matrices (n >= 6, even and odd n) with zero leading minors (single, consecutive,
+   # M_{n-1} for odd n, and zero rows/columns of a reduced block)
    A = matrix(ZZ, [
        2  2 -3 -1 -2 -3;
       -1  3 -4  0 -3 -6;
@@ -2147,12 +2146,12 @@ end
    @test leading_principal_minors(transpose(A)) == ZZ.([2, 8, 0, 0, 0, 0])
 
    A = matrix(ZZ, [
-       2  2 -3 -1 -2 -3;
-      -1  3 -4 -5 -3 -6;
-       0 -1  0  0 -1  4;
-       4 -4 -8 -4  7 -2;
-       3  3 -4 -1 -3 -9;
-      -6  3 -6 -12 1 -8
+       2  2 -3  -1 -2 -3;
+      -1  3 -4  -5 -3 -6;
+       0 -1  0   0 -1  4;
+       4 -4 -8  -4  7 -2;
+       3  3 -4  -1 -3 -9;
+      -6  3 -6 -12  1 -8
    ])
    @test leading_principal_minors(A) == ZZ.([2, 8, -11, 0, 0, 0])
 
