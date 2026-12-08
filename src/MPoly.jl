@@ -68,7 +68,7 @@ The type of the polynomials themselves can be found via [`mpoly_type`](@ref).
 
 For univariate polynomials see [`poly_ring_type`](@ref).
 
-# Implementation
+# Implementation 
 
 This function is already defined for generic multivariate polynomials (namely `Generic.MPoly{T}`),
 so _needs to be defined only for_ special polynomial rings, _e.g._ those defined by

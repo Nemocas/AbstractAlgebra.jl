@@ -3710,7 +3710,7 @@ function rank_interpolation(A::MatElem{T}) where {T <: PolyRingElem}
    #A zero row or column has degree -1 but lies in no nonzero minor, so it contributes 0.
    if (min_ == n)
       maxdetdeg = sum(max(0, maximum(degree(A[i, j]) for j in 1:m)) for i in 1:n)
-   else
+   else 
       maxdetdeg = sum(max(0, maximum(degree(A[i, j]) for i in 1:n)) for j in 1:m)
    end
    r = 0
@@ -3726,14 +3726,14 @@ function rank_interpolation(A::MatElem{T}) where {T <: PolyRingElem}
       end
       return r
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
       #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
       #d is the smallest natural number such that order(K)^d >= det_deg+1.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg + 1, )))
       @assert order(K)^d >= maxdetdeg + 1
       #d = clog(order(K), ZZ(maxdetdeg+1))
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, var(Kx))
+      Lx, _ = polynomial_ring(L, var(Kx)) 
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation(B)
@@ -3761,14 +3761,14 @@ function rank_interpolation(A::MatElem{T}) where {T <: MPolyRingElem}
    for i = 1:num_vars
       eval_set[i] = evaluation_points(K, maxdetdeg[i]+1)
       if is_empty(eval_set[i])
-         #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
+         #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
          #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
          #d is the smallest natural number such that order(K)^d >= det_deg+1.
          d = Int(ceil(Base.log(BigInt(order(K)), maximum(maxdetdeg)+1)))
          @assert order(K)^d >= maximum(maxdetdeg) + 1
          #d = clog(order(K), ZZ(maximum(maxdetdeg)+1))
          L, l = ext_of_degree(K, d)
-         Lx, _ = polynomial_ring(L, symbols(Kx))
+         Lx, _ = polynomial_ring(L, symbols(Kx)) 
          #The given matrix M is embedded into the space of matrices over Lx
          B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
          return rank_interpolation(B)
@@ -3837,14 +3837,14 @@ function rank_interpolation_mc(A::MatElem{T}, err::Float64) where {T <: PolyRing
          end
       end
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
       #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
       #d is the smallest natural number such that order(K)^d >= det_deg+1.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg*10)))
       #d = clog(order(K), ZZ(maxdetdeg*10))
       @assert order(K)^d >= maxdetdeg*10
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, var(Kx))
+      Lx, _ = polynomial_ring(L, var(Kx)) 
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation_mc(B, err)
@@ -3884,14 +3884,14 @@ function rank_interpolation_mc(A::MatElem{T}, err::Float64) where {T <: MPolyRin
       end
       return r
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg*s holds.
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg*s holds. 
       #In this case a field extension L of K is constructed such that order(L) >= det_deg*s.
       #d is the smallest natural number such that order(K)^d >= det_deg*s.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg*10)))
       #d = clog(order(K), ZZ(maxdetdeg*10))
       @assert order(K)^d >= maxdetdeg*10
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, symbols(Kx))
+      Lx, _ = polynomial_ring(L, symbols(Kx)) 
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation_mc(B, err)
