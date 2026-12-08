@@ -1816,10 +1816,13 @@ function subresultant_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int
   negate = __kerber_reverse_top_rows!(H, n - m)
   minors_map = Vector{Vector{elem_type(R)}}(undef, s)
 
+  N = n - min_index # S_{m-1}, ..., S_{min_index} only depend on the leading principal minors up to order N
   for j in 1:s
-    S_j = (j == 1 && s == 1) ? H : __kerber_S_matrix(H, j, s) # S_{1,1}(H) = H, so avoid copying H for s = 1
-    N = min(nrows(S_j), n - min_index)
-    minors_map[j] = leading_principal_minors(@view S_j[1:N, 1:N])
+    if j == 1 && s == 1 # S_{1,1}(H) = H, so avoid copying H
+      minors_map[j] = leading_principal_minors(@view H[1:N, 1:N])
+    else
+      minors_map[j] = leading_principal_minors(__kerber_S_matrix(H, j, s, N))
+    end
   end
 
   res = Vector{elem_type(R)}(undef, m - min_index)
@@ -2016,18 +2019,21 @@ function __kerber_H_matrix(f::P, g::P, i::Int) where {P <: MPolyRingElem}
 end
 
 # Reference: M. Kerber (2009), Definitions 4.1 & 4.2
-# Returns the matrix S_{j,s}(A) from Definition 4.2 (2) (line 4 of Algorithm 4.1)
-function __kerber_S_matrix(A::MatElem{T}, j::Int, s::Int) where {T <: RingElement}
+# Returns the leading N x N block of the matrix S_{j,s}(A) from Definition 4.2 (2) (line 4 of Algorithm 4.1),
+# by default the whole matrix. Callers that only need the leading principal minors up to order N (e.g. with
+# min_index > 0) thus avoid copying and negating the remaining entries.
+function __kerber_S_matrix(A::MatElem{T}, j::Int, s::Int, N::Int = nrows(A)) where {T <: RingElement}
   n = nrows(A)
   N_js = div(n - j, s)
 
-  dim_S = j + s * N_js
+  dim_S = min(N, j + s * N_js)
   R = base_ring(A)
   S_mat = zero_matrix(R, dim_S, dim_S)
 
   S_col = 1
 
   for block in 0:N_js
+    S_col > dim_S && break
     pivot_col = j + s * block
 
     # 1. Pivot column of the block (positive)
@@ -2042,6 +2048,7 @@ function __kerber_S_matrix(A::MatElem{T}, j::Int, s::Int) where {T <: RingElemen
     # 2. Trailing columns of the block (negated, in increasing order)
     first_col = max(1, pivot_col - s + 1)
     for col in first_col:(pivot_col - 1)
+      S_col > dim_S && break
       for row in 1:dim_S
         entry = A[row, col]
         if !is_zero(entry)
