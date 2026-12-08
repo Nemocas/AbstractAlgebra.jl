@@ -219,7 +219,7 @@ end
   Fx, x = polynomial_ring(GF(257), :x)
   Qy, y = polynomial_ring(QQ, 3, :y)
   Qz, z = rational_function_field(QQ, :z)
-  
+
   A = rand(matrix_space(Fx, 2, 2), 0:5)
   B = rand(matrix_space(Qy, 2, 2), 1:3, 1:4, 1:2)
   C = rand(matrix_space(Qz, 2, 2), 0:5, 1:5)

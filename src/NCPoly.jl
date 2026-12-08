@@ -31,7 +31,7 @@ The type of the corresponding polynomial ring can be found via [`poly_ring_type`
 
 For multivariate polynomials see [`mpoly_ring_type`](@ref).
 
-# Implementation 
+# Implementation
 
 This function is already defined for generic univariate polynomials (namely `Generic.NCPoly{T}` or `Generic.Poly{T}`),
 so _needs to be defined only for_ special polynomial rings, _e.g._ those defined by
@@ -667,7 +667,7 @@ _make_parent(g::T, p::NCPolyRingElem, cached::Bool) where {T} =
 
 function map_coefficients(g::T, p::NCPolyRingElem{<:NCRingElement};
                     cached::Bool = true,
-		    parent = _make_parent(g, p, cached)) where {T}
+                    parent = _make_parent(g, p, cached)) where {T}
    return _map(g, p, parent)
 end
 

@@ -586,7 +586,7 @@ end
 
 function map_coefficients(g::T, p::LaurentSeriesElem{<:RingElement};
                     cached::Bool = true,
-		    parent::Ring = _make_parent(g, p, cached)) where {T}
+                    parent::Ring = _make_parent(g, p, cached)) where {T}
    return _map(g, p, parent)
 end
 

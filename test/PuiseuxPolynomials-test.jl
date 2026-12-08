@@ -63,7 +63,7 @@ import AbstractAlgebra: Generic.normalize!
         K, (t1,t2,t3) = laurent_polynomial_ring(QQ, ["t1","t2","t3"])
         Kp, (tp1,tp2,tp3) = puiseux_polynomial_ring(QQ,["t1","t2","t3"])
 
-	      @test K == base_ring(Kp)
+        @test K == base_ring(Kp)
         @test QQ == coefficient_ring(Kp)
         @test ngens(Kp) == 3
         @test gens(Kp) == [tp1,tp2,tp3]

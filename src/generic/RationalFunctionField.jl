@@ -737,7 +737,7 @@ function rank_interpolation(A::MatElem{<: RationalFunctionFieldElem})
    Kx = base_ring(underlying_fraction_field(base_ring(A)))
    B = mutable_copy(A)
    #All rows/columns of M are multiplied with polynomials such that all entries of M have denominator 1.
-   #Then M can be considered as a matrix over a polynomial ring. 
+   #Then M can be considered as a matrix over a polynomial ring.
    for i = 1:n
       for j = 1:m
          if !is_one(denominator(B[i, j]))

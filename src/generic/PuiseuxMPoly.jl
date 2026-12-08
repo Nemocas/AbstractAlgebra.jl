@@ -249,7 +249,7 @@ function (Kt::PuiseuxMPolyRing)(c::RingElement)
 end
 
 function (Kt::PuiseuxMPolyRing{T})(ct::PuiseuxMPolyRingElem{T}) where T <: RingElement
-    @req parent(ct) === Kt "parents must be equal" 
+    @req parent(ct) === Kt "parents must be equal"
     return ct
 end
 
