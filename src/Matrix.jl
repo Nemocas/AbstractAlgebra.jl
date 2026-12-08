@@ -3282,25 +3282,12 @@ function __leading_principal_minors_bareiss!(R::Ring, A_mat::Matrix{T}, n::Int) 
           ci2 = divexact(ci2, prev; check = false)
         end
 
-        ci1_is_zero = is_zero(ci1)
-        ci2_is_zero = is_zero(ci2)
-
         # a_{i, j}^{(k)} = (a_{i, j}^{(k-2)} * c0 + a_{k, j}^{(k-2)} * ci1 + a_{k-1, j}^{(k-2)} * ci2) [/ prev for k > 2]
         for j in (k + 1):n
           acc = k == 2 ? zero(R) : zero!(numerator)
-
-          a_ij = A_mat[i, j]
-          if !is_zero(a_ij)
-            acc = addmul!(acc, a_ij, c0, prod1)
-          end
-          a_kj = A_mat[k, j]
-          if !ci1_is_zero && !is_zero(a_kj)
-            acc = addmul!(acc, a_kj, ci1, prod1)
-          end
-          a_km1_j = A_mat[k - 1, j]
-          if !ci2_is_zero && !is_zero(a_km1_j)
-            acc = addmul!(acc, a_km1_j, ci2, prod1)
-          end
+          acc = addmul!(acc, A_mat[i, j], c0, prod1)
+          acc = addmul!(acc, A_mat[k, j], ci1, prod1)
+          acc = addmul!(acc, A_mat[k - 1, j], ci2, prod1)
           A_mat[i, j] = k == 2 ? acc : divexact(acc, prev; check = false)
         end
       end
