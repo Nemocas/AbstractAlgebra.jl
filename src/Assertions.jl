@@ -468,15 +468,21 @@ end
 @doc raw"""
     @hassert(S::Symbol, k::Int, assert::Expr)
     @hassert S k assert
+    @hassert(S::Symbol, k::Int, assert::Expr, msg)
+    @hassert S k assert msg
 
     @hassert(S::Symbol, assert::Expr)
     @hassert S assert
+    @hassert(S::Symbol, assert::Expr, msg)
+    @hassert S assert msg
 
 This macro can be used to control assertion checks inside the code.
 
-The macro `@hassert` takes two or three arguments: a symbol `S` specifying an
-*assertion scope*, an optional integer `k` and an assertion `assert`. If `k`
-is not specified, it is set by default to $1$.
+The macro `@hassert` takes two to four arguments: a symbol `S` specifying an
+*assertion scope*, an optional integer `k`, an assertion `assert`, and an
+optional message `msg`. If `k` is not specified, it is set by default to $1$.
+If `msg` is provided, it is used as the `AssertionError` message; otherwise
+the assertion expression itself is shown.
 
 To each assertion scope `S` is associated an *assertion level* `l` which is cached.
 If the assertion level $l$ of `S` is bigger than or equal to $k$, the macro `@hassert`
@@ -503,7 +509,7 @@ julia> AbstractAlgebra.get_assertion_level(:MyScope)
 0
 
 julia> function hassert_test(x::Int)
-       @hassert :MyScope 700 mod(x, 3) == 0
+       @hassert :MyScope 700 mod(x, 3) == 0 "input not divisible by 3"
        return div(x, 3)
        end
 hassert_test (generic function with 1 method)
@@ -516,7 +522,7 @@ julia> AbstractAlgebra.set_assertion_level(:MyScope, 701);
 julia> try hassert_test(2)
        catch e e
        end
-AssertionError("\$(Expr(:escape, :(mod(x, 3) == 0)))")
+AssertionError("input not divisible by 3")
 
 julia> hassert_test(3)
 1
@@ -540,6 +546,22 @@ macro hassert(s, l::Int, cond)
   quote
     if get_assertion_level($s) >= $l
       @assert $(esc(cond))
+    end
+  end
+end
+
+macro hassert(s, cond, msg)
+  quote
+    if get_assertion_level($s) >= 1
+      @assert $(esc(cond)) $(esc(msg))
+    end
+  end
+end
+
+macro hassert(s, l::Int, cond, msg)
+  quote
+    if get_assertion_level($s) >= $l
+      @assert $(esc(cond)) $(esc(msg))
     end
   end
 end
