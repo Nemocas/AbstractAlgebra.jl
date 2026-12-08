@@ -659,6 +659,53 @@ polynomials a and b is returned by
 lcm(a::MPolyRingElem{T}, b::MPolyRingElem{T}) where {T <: RingElement}
 ```
 
+### Pseudodivision
+
+Given two polynomials $p, q$ and one of their variables $x$, pseudodivision
+with respect to $x$ computes polynomials $s$ and $r$ with
+$\deg_x(r) < \deg_x(q)$ such that
+$$\operatorname{lc}_x(q)^k p = s q + r,$$
+where $k = \max(\deg_x(p) - \deg_x(q) + 1, 0)$ and $\operatorname{lc}_x(q)$ is
+the leading coefficient of $q$ as a polynomial in $x$.
+
+We call $s$ the pseudoquotient and $r$ the pseudoremainder. The variable $x$
+can be given either by its index or as a generator of the polynomial ring.
+
+```@docs
+pseudorem(::MPolyRingElem{T}, ::MPolyRingElem{T}, ::Int) where {T <: RingElement}
+pseudodivrem(::MPolyRingElem{T}, ::MPolyRingElem{T}, ::Int) where {T <: RingElement}
+```
+
+### Subresultants
+
+Let $f, g$ be polynomials and $x$ one of their variables such that
+$\deg_x(f) \ge \deg_x(g) = m$. For $0 \le j < m$, the $j$-th subresultant
+$S_j$ of $f$ and $g$ with respect to $x$ is a polynomial of degree at most $j$
+in $x$ whose coefficients are certain minors of the Sylvester matrix of $f$
+and $g$ with respect to $x$. In particular, $S_0$ is the resultant of $f$ and
+$g$. A subresultant $S_j$ is called defective if its degree in $x$ is less
+than $j$, and the coefficient of $x^j$ in $S_j$ is called the $j$-th principal
+subresultant coefficient.
+
+If the coefficients lie in an integral domain and $d < m$ is the smallest
+index such that the $d$-th principal subresultant coefficient is nonzero, then
+$S_d$ is a greatest common divisor of $f$ and $g$, regarded as univariate
+polynomials in $x$ with coefficients in the fraction field of the polynomial
+ring in the remaining variables.
+
+For all three functions, the variable $x$ can be given either by its index or
+as a generator of the polynomial ring. [`subresultant_chain`](@ref) returns
+all subresultants $S_{m-1}, \dots, S_0$.
+If only their top coefficients are needed, [`subresultant_top_terms`](@ref)
+and [`principal_subresultant_coefficients`](@ref) compute them directly with
+Kerber's algorithm, without the full chain.
+
+```@docs
+subresultant_chain(::MPolyRingElem{T}, ::MPolyRingElem{T}, ::Int) where {T <: RingElement}
+subresultant_top_terms(::MPolyRingElem{T}, ::MPolyRingElem{T}, ::Int, ::Int) where {T <: RingElement}
+principal_subresultant_coefficients(::MPolyRingElem{T}, ::MPolyRingElem{T}, ::Int) where {T <: RingElement}
+```
+
 ### Derivations
 
 ```@docs
