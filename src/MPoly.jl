@@ -1381,10 +1381,12 @@ end
     pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, i::Int) where {T <: RingElement} -> MPolyRingElem{T}
     pseudorem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement} -> MPolyRingElem{T}
 
-Return the pseudoremainder $r$ of $p$ divided by $q$ with respect to the $i$-th variable (or the
+Return the pseudoremainder $r$ of $p$ divided by $q$ in the $i$-th variable (or the
 variable $v$), i.e. $\operatorname{lc}(q)^k p = s q + r$ with $\deg(r) < \deg(q)$ for some $s$, where
 $k = \max(\deg(p) - \deg(q) + 1, 0)$ and $\operatorname{lc}$ and $\deg$ refer to that variable.
-The coefficients must lie in an exact ring. If $q = 0$, a `DivideError()` is thrown.
+The variable can be given either by its index $i$ or as the generator $v$ of the parent ring.
+Pseudodivision requires the coefficients to lie in an exact ring. If $q = 0$, a `DivideError()` is
+thrown.
 
 # Examples
 
@@ -1419,10 +1421,12 @@ end
     pseudodivrem(p::MPolyRingElem{T}, q::MPolyRingElem{T}, v::MPolyRingElem{T}) where {T <: RingElement} -> Tuple{MPolyRingElem{T}, MPolyRingElem{T}}
 
 Return a tuple `(s, r)` consisting of the pseudoquotient $s$ and pseudoremainder $r$ of $p$
-divided by $q$ with respect to the $i$-th variable (or the variable $v$), i.e.
+divided by $q$ in the $i$-th variable (or the variable $v$), i.e.
 $\operatorname{lc}(q)^k p = s q + r$ with $\deg(r) < \deg(q)$, where $k = \max(\deg(p) - \deg(q) + 1, 0)$
-and $\operatorname{lc}$ and $\deg$ refer to that variable. The coefficients must lie in an exact ring.
-If $q = 0$, a `DivideError()` is thrown.
+and $\operatorname{lc}$ and $\deg$ refer to that variable.
+The variable can be given either by its index $i$ or as the generator $v$ of the parent ring.
+Pseudodivision requires the coefficients to lie in an exact ring. If $q = 0$, a `DivideError()` is
+thrown.
 
 # Examples
 
@@ -1439,7 +1443,7 @@ x^3 + x*y + 2*x + y + 2
 julia> pseudodivrem(p, q, 1)
 (0, x*y^2 + x*y + y + 3)
 
-julia> pseudodivrem(p, q, 2)
+julia> pseudodivrem(p, q, y)
 (-x^4 + x^2*y - x^2 + x*y + 1, x^7 + 3*x^5 + 2*x^4 + x^3 + 5*x^2 + 4*x + 1)
 ```
 """
@@ -1530,19 +1534,23 @@ end
     subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, i::Int; algorithm::Symbol = :ducos, min_index::Int = 0) where {T <: RingElement}
     subresultant_chain(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}; algorithm::Symbol = :ducos, min_index::Int = 0) where {T <: RingElement}
 
-Return the subresultant chain $S_{m-1}, \dots, S_0$ of $f$ and $g$ with respect to the $i$-th
-variable (or the variable $v$) of their parent ring, where $m$ is the degree of $g$ in that
-variable and $\deg(f) \ge \deg(g)$ is required. Defective and identically zero subresultants are
-included, so the $k$-th entry of the returned vector is $S_{m-k}$. The vector is empty if $m \le 0$.
+Return the subresultant chain $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable (or the
+variable $v$) of their parent ring, where $m$ is the degree of $g$ in that variable and
+$\deg(f) \ge \deg(g)$ is required. Defective and identically zero subresultants are included, so the
+$k$-th entry of the returned vector is $S_{m-k}$. The vector is empty if $m \le 0$.
+The variable can be given either by its index $i$ or as the generator $v$ of the parent ring.
 
 The keyword `algorithm` selects the method:
 - `:ducos` (default): Ducos' optimized version of the subresultant algorithm, which requires the
   coefficients to lie in an exact integral domain.
 - `:kerber`: Kerber's algorithm via leading principal minors of matrices derived from the hybrid
-  Bézout matrix (see `leading_principal_minors`), which works over any commutative ring.
+  Bézout matrix (see [`leading_principal_minors`](@ref)), which works over any commutative ring.
 
 With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only $S_{m-1}, \dots, S_k$ are
 computed and returned; both algorithms then stop early.
+
+See also [`subresultant_top_terms`](@ref) and [`principal_subresultant_coefficients`](@ref) if only
+the top coefficients of the subresultants are needed.
 
 # Examples
 
@@ -1562,7 +1570,7 @@ julia> subresultant_chain(f, g, x)
  x - y
  y^3 + 1
 
-julia> subresultant_chain(f, g, x; algorithm = :kerber)
+julia> subresultant_chain(f, g, 1; algorithm = :kerber)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x + y
  x - y
@@ -1740,18 +1748,19 @@ end
     subresultant_top_terms(f::MPolyRingElem{T}, g::MPolyRingElem{T}, v::MPolyRingElem{T}, s::Int; algorithm::Symbol = :kerber, min_index::Int = 0) where {T <: RingElement}
 
 Return the sequence of subresultants $S_{m-1}, \dots, S_0$ of $f$ and $g$ in the $i$-th variable
-(or the variable $v$) of their parent ring, truncated to their top $s$ terms (degrees $j$ down to
-$\max(0, j - s + 1)$ for each $S_j$).
+(or the variable $v$) of their parent ring, each $S_j$ truncated to its terms of degree at least
+$\max(0, j - s + 1)$ in that variable, i.e. to its top $s$ coefficients with respect to that variable.
 
-Here $m$ denotes the degree of $g$ in the specified variable, with $\deg(f) \ge \deg(g)$ required
-and $1 \le s \le \max(1, m)$. Defective and identically zero subresultants are included; for
-$s = m$ this is the subresultant chain (see `subresultant_chain`). The vector is empty if $m \le 0$.
+Here $m$ is the degree of $g$ in that variable, and $\deg(f) \ge \deg(g)$ and $1 \le s \le \max(1, m)$
+are required. Defective and identically zero subresultants are included; for $s = m$ this is the
+subresultant chain (see [`subresultant_chain`](@ref)). The vector is empty if $m \le 0$.
+The variable can be given either by its index $i$ or as the generator $v$ of the parent ring.
 
 The keyword `algorithm` selects the method:
 - `:kerber` (default): Kerber's algorithm via leading principal minors of matrices derived from the
-  hybrid Bézout matrix (see `leading_principal_minors`), which works over any commutative ring and
-  only computes the requested terms.
-- `:ducos`: the subresultant chain by Ducos' algorithm (see `subresultant_chain`), truncated
+  hybrid Bézout matrix (see [`leading_principal_minors`](@ref)), which works over any commutative
+  ring and only computes the requested terms.
+- `:ducos`: the subresultant chain by Ducos' algorithm (see [`subresultant_chain`](@ref)), truncated
   afterwards, which requires the coefficients to lie in an exact integral domain.
 
 With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only the truncations of
@@ -1786,7 +1795,7 @@ julia> subresultant_top_terms(f, g, x, 2; min_index = 1)
  -x
  x - y
 
-julia> subresultant_top_terms(f, g, x, 2; algorithm = :ducos)
+julia> subresultant_top_terms(f, g, 1, 2; algorithm = :ducos)
 3-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  -x
  x - y
@@ -1871,16 +1880,18 @@ end
 
 Return the principal subresultant coefficients $\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_0(f, g)$
 of $f$ and $g$ in the $i$-th variable (or the variable $v$) of their parent ring, where $m$ is the
-degree of $g$ in that variable ($\deg(f) \ge \deg(g)$ required). Each entry $\operatorname{sres}_j(f, g)$
-is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$. Equivalently, these are the
-coefficients $\operatorname{sres}_j(f, g)$ of the top terms $\operatorname{sres}_j(f, g) x_i^j$
-returned by `subresultant_top_terms(f, g, i, 1)`. The vector is empty if $m \le 0$.
+degree of $g$ in that variable and $\deg(f) \ge \deg(g)$ is required. Each entry
+$\operatorname{sres}_j(f, g)$ is the coefficient of $x_i^j$ in the $j$-th subresultant $S_j$.
+Equivalently, these are the coefficients $\operatorname{sres}_j(f, g)$ of the top terms
+$\operatorname{sres}_j(f, g) x_i^j$ returned by [`subresultant_top_terms`](@ref) for $s = 1$. The vector is empty
+if $m \le 0$.
+The variable can be given either by its index $i$ or as the generator $v$ of the parent ring.
 
 The keyword `algorithm` selects the method:
-- `:kerber` (default): leading principal minors of the hybrid Bézout matrix (see
-  `leading_principal_minors`), which works over any commutative ring.
-- `:ducos`: coefficients of the subresultant chain (see `subresultant_chain`), which requires the
-  coefficients to lie in an exact integral domain.
+- `:kerber` (default): Kerber's algorithm via leading principal minors of a matrix derived from the
+  hybrid Bézout matrix (see [`leading_principal_minors`](@ref)), which works over any commutative ring.
+- `:ducos`: coefficients of the subresultant chain by Ducos' algorithm (see [`subresultant_chain`](@ref)),
+  which requires the coefficients to lie in an exact integral domain.
 
 With the keyword `min_index` $= k$, where $0 \le k \le \max(0, m - 1)$, only
 $\operatorname{sres}_{m-1}(f, g), \dots, \operatorname{sres}_k(f, g)$ are computed and returned.
@@ -1903,7 +1914,7 @@ julia> principal_subresultant_coefficients(f, g, x)
  1
  y^3 + 1
 
-julia> principal_subresultant_coefficients(f, g, x; min_index = 1)
+julia> principal_subresultant_coefficients(f, g, 1; min_index = 1)
 2-element Vector{AbstractAlgebra.Generic.MPoly{Rational{BigInt}}}:
  0
  1

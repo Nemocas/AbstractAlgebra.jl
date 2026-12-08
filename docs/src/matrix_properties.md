@@ -76,6 +76,7 @@ minors(A::MatElem, k::Int)
 minors_with_position(A::MatElem, k::Int)
 minors_iterator(A::MatElem, k::Int)
 minors_iterator_with_position(A::MatElem, k::Int)
+leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
 exterior_power(A::MatElem, k::Int)
 ```
 
