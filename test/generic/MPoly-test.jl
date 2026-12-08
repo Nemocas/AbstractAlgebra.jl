@@ -855,11 +855,12 @@ end
   end
 end
 
-@testset "Generic.subresultant_chain algorithms" begin
-  # Subresultant chains, top coefficients and principal subresultant coefficients via Ducos and Kerber
-  @testset "__kerber_S_and_H_matrices" begin
-    __kerber_S_matrix = AbstractAlgebra.__kerber_S_matrix
-    __kerber_H_matrix = AbstractAlgebra.__kerber_H_matrix
+@testset "Generic.MPoly.subresultants" begin
+  # Subresultant chains, top terms and principal subresultant coefficients via Ducos and Kerber
+  @testset "Kerber's matrices H and S_{j,s}(H)" begin
+    # H = J_n * HBez(f, g) and S_{j,s}(H) from Kerber (2009), Definitions 2.5 and 4.2
+    H_matrix = AbstractAlgebra.__kerber_H_matrix
+    S_matrix = AbstractAlgebra.__kerber_S_matrix
 
     R, (x,) = polynomial_ring(QQ, [:x])
     f = 3*x^4 - x^2 + 6*x + 1
@@ -871,7 +872,7 @@ end
        6  11 -12  -2;
       11 -10 -14  -2
     ])
-    H = __kerber_H_matrix(f, g, 1)
+    H = H_matrix(f, g, 1)
     @test H == expected_H
 
     expected_S_12_H = matrix(QQ, [
@@ -879,7 +880,7 @@ end
        2   3  -2;
        6 -12 -11
     ])
-    @test __kerber_S_matrix(H, 1, 2) == expected_S_12_H
+    @test S_matrix(H, 1, 2) == expected_S_12_H
 
     expected_S_22_H = matrix(QQ, [
         2    0   3  -2;
@@ -887,22 +888,27 @@ end
        11   -6  -2  12;
       -10  -11  -2  14
     ])
-    @test __kerber_S_matrix(H, 2, 2) == expected_S_22_H
+    @test S_matrix(H, 2, 2) == expected_S_22_H
 
-    function __make_kerber_S(A::MatElem, cols::Vector{Int})
+    function S_from_columns(A::MatElem, cols::Vector{Int})
       d = length(cols)
       return matrix(base_ring(A), [sign(cols[c]) * A[r, abs(cols[c])] for r in 1:d, c in 1:d])
     end
 
     A = matrix(QQ, [10*r + c for r in 1:4, c in 1:4])
-    @test __kerber_S_matrix(A, 4, 4) == __make_kerber_S(A, [4, -1, -2, -3])
+    @test S_matrix(A, 4, 4) == S_from_columns(A, [4, -1, -2, -3])
 
     A9 = matrix(QQ, [10*r + c for r in 1:9, c in 1:9])
     expected_cols = [3, -1, -2, 9, -4, -5, -6, -7, -8]
-    @test __kerber_S_matrix(A9, 3, 6) == __make_kerber_S(A9, expected_cols)
+    @test S_matrix(A9, 3, 6) == S_from_columns(A9, expected_cols)
+
+    S = S_matrix(A9, 3, 6)
+    for N in 1:9
+      @test S_matrix(A9, 3, 6, N) == S[1:N, 1:N]
+    end
   end
 
-  @testset "domain, inexact safeguards" begin
+  @testset "non-domains and inexact rings" begin
     R_nondom, (x_nd,) = polynomial_ring(residue_ring(ZZ, 6)[1], [:x])
     @test_throws ArgumentError subresultant_chain(x_nd^2, x_nd, 1)
     @test subresultant_chain(x_nd^2 + 2, 3*x_nd + 1, 1; algorithm = :kerber) == [one(R_nondom)]
@@ -917,13 +923,12 @@ end
     @test_throws ArgumentError subresultant_chain(x_in^2, x_in, 1)
   end
 
-  @testset "big subresultant example" begin
+  @testset "argument checks and five variables" begin
     R, (x, a, b, c, d) = polynomial_ring(QQ, [:x, :a, :b, :c, :d])
     p = x^5 + (a + b)*x^4 + (c - d)*x^3 + (a*c + 1)*x^2 + (b*d)*x + (a + c)
     q = (b + 1)*x^4 + (a - c)*x^3 + (c*d)*x^2 + (a - b)*x + 1
     E = elem_type(R)[]
 
-    # Test degree condition errors on index and generator
     @test_throws ArgumentError subresultant_chain(q, p, x)
     @test_throws ArgumentError principal_subresultant_coefficients(q, p, x)
     @test_throws ArgumentError subresultant_top_terms(q, p, x, 1)
@@ -934,11 +939,9 @@ end
     @test_throws ArgumentError principal_subresultant_coefficients(p, q, x; algorithm = :foo)
     @test_throws ArgumentError subresultant_top_terms(p, q, x, 1; algorithm = :foo)
 
-    # Test invalid truncation parameter s
     @test_throws ArgumentError subresultant_top_terms(p, q, 1, 0)
     @test_throws ArgumentError subresultant_top_terms(p, q, x, 5)
 
-    # Test zero and constant inputs (m <= 0)
     @test subresultant_chain(zero(R), zero(R), x) == E
     @test subresultant_chain(p, a + 1, x) == E
     for alg in (:ducos, :kerber)
@@ -946,13 +949,11 @@ end
     end
     @test subresultant_top_terms(p, a + 1, x, 1) == E
 
-    # Test parent mismatch errors on variable generator
     R_other, (v_other,) = polynomial_ring(QQ, [:v_other])
     @test_throws ErrorException subresultant_chain(p, q, v_other)
     @test_throws ErrorException subresultant_top_terms(p, q, v_other, 1)
     @test_throws ErrorException principal_subresultant_coefficients(p, q, v_other)
 
-    # Regular sequence in x (m = 4)
     chain_d = subresultant_chain(p, q, 1)
     chain_k = subresultant_chain(p, q, 1; algorithm = :kerber)
     pscs = principal_subresultant_coefficients(p, q, 1)
@@ -961,7 +962,6 @@ end
     @test chain_d == chain_k
     @test pscs == [coeff(chain_k[j], [1], [4 - j]) for j in 1:4]
 
-    # Verify top-s truncation matches extracting the highest s terms of each S_j (s = 4 is chain_k)
     for s in 1:3
       expected_trunc = [sum(coeff(chain_k[j], [1], [d]) * x^d for d in max(0, 4 - j - s + 1):(4 - j)) for j in 1:4]
       @test subresultant_top_terms(p, q, 1, s) == expected_trunc
@@ -980,15 +980,14 @@ end
     @test principal_subresultant_coefficients(q, p, a) == -pscs_a
   end
 
-  @testset "rational polyring in two vars" begin
+  @testset "degree gaps, defective and zero subresultants" begin
     R, (x, y) = polynomial_ring(QQ, [:x, :y])
 
     p = x^4 + y*x + 1
     q = x^4 + 1
 
-    # Both algorithms return the full chain, including defective and zero subresultants
-    @test subresultant_chain(p, q, 1) == [-x*y, 0, -x*y^3, y^4]
-    @test subresultant_chain(p, q, 1; algorithm = :kerber) == [-x*y, 0, -x*y^3, y^4]
+    @test subresultant_chain(p, q, 1) == [-x*y, zero(R), -x*y^3, y^4]
+    @test subresultant_chain(p, q, 1; algorithm = :kerber) == [-x*y, zero(R), -x*y^3, y^4]
 
     # Defective subresultants have zero principal subresultant coefficients
     @test principal_subresultant_coefficients(p, q, 1) == [zero(R), zero(R), -y^3, y^4]
@@ -996,7 +995,7 @@ end
     @test subresultant_top_terms(p, q, 1, 1) == [zero(R), zero(R), -x*y^3, y^4]
     @test subresultant_top_terms(p, q, 1, 3) == [-x*y, zero(R), -x*y^3, y^4]
 
-    # Case 2a: Unequal degrees with defective step
+    # Defective subresultant after a degree gap of 1
     p = x^4 + y
     q = x^3 + 1
     chain = [-x + y, x - y, y^3 + 1]
@@ -1013,9 +1012,10 @@ end
         add!(S, one(R))
       end
     end
-    @test p == p_copy && q == q_copy
+    @test p == p_copy
+    @test q == q_copy
 
-    # Case 2b: Larger defective gap (d = 5, e = 1 => n = 3) with intermediate terms
+    # Degree gap of 3 with intermediate terms
     p = x^6 + x^3 + y
     q = x^5 + x^2 + 1
     chain = [-x + y, zero(R), zero(R), x - y, y^5 + y^2 + 1]
@@ -1025,17 +1025,17 @@ end
     @test subresultant_top_terms(p, q, x, 2) == [zero(R), zero(R), zero(R), x - y, y^5 + y^2 + 1]
     @test subresultant_top_terms(p, q, x, 4) == [-x, zero(R), zero(R), x - y, y^5 + y^2 + 1]
 
-    # Case 2c: Defective subresultant after a regular step
+    # Defective subresultant after a regular step
     @test subresultant_chain(x^5 + x^3 + x + y, x^4 + 1, x) == [x^3 + y, -x*y + 1, x*y^2 - y, y^4 + 1]
 
-    # Case 2d: Two degree gaps with a regular subresultant in between
+    # Two degree gaps with a regular subresultant in between
     p = x^5 + x^3*y + x + 1
     q = x^5 + 1
     chain = [-x^3*y - x, x^3*y^2 + x*y, x*y + y^3, x + y^2, y^5 + 1]
     @test subresultant_chain(p, q, x) == chain
     @test subresultant_chain(p, q, x; algorithm = :kerber) == chain
 
-    # Case 3: Common factor
+    # Common factor: the last nonzero subresultant is the gcd and the trailing ones vanish
     g = x^2 + y
     p = g * (x^2 + 2)
     q = g * (x + y)
@@ -1043,7 +1043,6 @@ end
     chain_k = subresultant_chain(p, q, 1; algorithm = :kerber)
     pscs = principal_subresultant_coefficients(p, q, 1)
 
-    # Last non-zero subresultant equals the multivariate gcd; trailing subresultants vanish
     @test chain_d == chain_k
     @test chain_d == [(y^2 + 2)*g, zero(R), zero(R)]
     @test pscs == [y^2 + 2, zero(R), zero(R)]
@@ -1056,7 +1055,7 @@ end
     @test subresultant_chain(g, g, 1; algorithm = :kerber) == [zero(R), zero(R)]
   end
 
-  @testset "resultant formula verification" begin
+  @testset "resultant of a quadratic and its derivative" begin
     R, (x, a, b) = polynomial_ring(QQ, [:x, :a, :b])
     p = x^2 + a*x + b
     q = 2*x + a
@@ -1067,7 +1066,7 @@ end
     @test principal_subresultant_coefficients(p, q, x) == [expected_resultant]
   end
 
-  @testset "top_coeffs and principal coefficients over ZZ" begin
+  @testset "top terms and principal coefficients over ZZ" begin
     R, (x, a, b) = polynomial_ring(ZZ, [:x, :a, :b])
     p = x^4 + a*x^3 + b*x^2 + x + 1
     q = x^3 + b*x^2 + a*x + 2
@@ -1083,11 +1082,9 @@ end
     @test chain == subresultant_chain(p, q, x)
     @test subresultant_top_terms(p, q, x, 1) == [pscs[j] * x^(3 - j) for j in 1:3]
 
-    # Verify s = 2 retains the top two terms of S_2, S_1, and all of S_0
     top2 = [coeff(chain[1], [x], [2]) * x^2 + coeff(chain[1], [x], [1]) * x, chain[2], chain[3]]
     @test subresultant_top_terms(p, q, x, 2) == top2
 
-    # Equal degrees n == m > 1
     p_eq = (a + 1)*x^3 + b*x^2 + x + 1
     q_eq = (b + 1)*x^3 + a*x^2 + 2*x + 3
     chain_eq = subresultant_chain(p_eq, q_eq, x)
@@ -1114,7 +1111,8 @@ end
     function sylvester_chain(f, g)
       n, m = degree(f, 1), degree(g, 1)
       rows(j) = [[(f, m - j - 1 - t) for t in 0:(m - j - 1)]; [(g, n - j - 1 - t) for t in 0:(n - j - 1)]]
-      M(j, k) = matrix(R, [c < n + m - 2j ? cf(p, n + m - j - c - s) : cf(p, k - s) for (p, s) in rows(j), c in 1:(n + m - 2j)])
+      M(j, k) = matrix(R, [c < n + m - 2j ? cf(p, n + m - j - c - s) : cf(p, k - s)
+                           for (p, s) in rows(j), c in 1:(n + m - 2j)])
       return [sum(det(M(j, k)) * x^k for k in 0:j) for j in (m - 1):-1:0]
     end
     rand_poly(d) = (1 + a) * x^d + sum((rand(-2:2) + rand(-1:1) * a) * x^i for i in 0:(d - 1); init = zero(R))
@@ -1161,7 +1159,6 @@ end
       end
     end
 
-    # For m <= 0 only min_index = 0 is allowed
     E = elem_type(R)[]
     @test subresultant_chain(x^2 + 1, y + 1, x; min_index = 0) == E
     @test principal_subresultant_coefficients(x^2 + 1, y + 1, x; min_index = 0) == E
