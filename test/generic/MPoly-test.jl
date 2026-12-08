@@ -853,6 +853,26 @@ end
 
     @test pseudodivrem(Rzz(5), c, 1) == (Rzz(5), zero(Rzz))
   end
+
+  @testset "zero divisor as leading coefficient" begin
+    R6, (x6, y6) = polynomial_ring(residue_ring(ZZ, 6)[1], [:x, :y])
+
+    # 2 * 4 * x^2 = 8 * x^2 vanishes mod 6, so the degree drops by two in the first step
+    p = x6^3 + 4*x6^2 + x6
+    q = 2*x6 + 2
+    s, r = pseudodivrem(p, q, x6)
+    @test 2^3 * p == s * q + r
+    @test degree(r, x6) < degree(q, x6)
+    @test (s, r) == (4*x6^2 + 4, R6(4))
+    @test pseudorem(p, q, 1) == r
+
+    p = y6*x6^2 + x6 + 1
+    q = 3*y6*x6 + 2
+    s, r = pseudodivrem(p, q, 1)
+    @test (3*y6)^2 * p == s * q + r
+    @test degree(r, x6) < degree(q, x6)
+    @test pseudorem(p, q, x6) == r
+  end
 end
 
 @testset "Generic.MPoly.subresultants" begin
