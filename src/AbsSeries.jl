@@ -1080,7 +1080,7 @@ julia> map_coefficients(AbstractAlgebra.sqrt, f)
 """
 function map_coefficients(g::T, p::AbsPowerSeriesRingElem{<:RingElement};
                     cached::Bool = true,
-		    parent::Ring = _make_parent(g, p, cached)) where {T}
+                    parent::Ring = _make_parent(g, p, cached)) where {T}
    return _map(g, p, parent)
 end
 
