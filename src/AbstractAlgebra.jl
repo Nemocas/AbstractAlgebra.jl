@@ -508,7 +508,13 @@ function test_module(x, y)
 end
 
 function doctestsetup()
-  return :(using AbstractAlgebra; AbstractAlgebra.set_current_module(@__MODULE__))
+  return :(using AbstractAlgebra;
+           AbstractAlgebra.set_current_module(@__MODULE__);
+           AbstractAlgebra.PrettyPrinting.doctest_printing_setup())
+end
+
+function doctestteardown()
+  return :(AbstractAlgebra.PrettyPrinting.doctest_printing_teardown())
 end
 
 # Defaults for the `@meta` settings of every documentation page, passed to
@@ -518,6 +524,7 @@ function docmeta()
     :CurrentModule => AbstractAlgebra,
     :CollapsedDocStrings => true,
     :DocTestSetup => doctestsetup(),
+    :DocTestTeardown => doctestteardown(),
   )
 end
 

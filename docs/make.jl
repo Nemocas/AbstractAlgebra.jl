@@ -1,6 +1,7 @@
 using Documenter, AbstractAlgebra
 
 DocMeta.setdocmeta!(AbstractAlgebra, :DocTestSetup, AbstractAlgebra.doctestsetup(); recursive = true)
+DocMeta.setdocmeta!(AbstractAlgebra, :DocTestTeardown, AbstractAlgebra.doctestteardown(); recursive = true)
 
 const render_pdf = "--pdf" in ARGS
 const run_doctests = !("--nodoctests" in ARGS)
