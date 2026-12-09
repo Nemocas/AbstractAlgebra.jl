@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Finite fields
 
 AbstractAlgebra.jl provides a module, implemented in `src/julia/GF.jl` for

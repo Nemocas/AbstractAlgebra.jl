@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # [Matrix normal forms](@id matrix_normal_forms)
 
 This page collects functionality for transforming matrices into normal

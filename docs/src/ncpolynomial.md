@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Univariate polynomials over a noncommutative ring
 
 AbstractAlgebra.jl provides a module, implemented in `src/NCPoly.jl` for

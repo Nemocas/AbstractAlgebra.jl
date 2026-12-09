@@ -68,7 +68,7 @@ jobs:
             include("docs/documenter_helpers.jl")
             using AbstractAlgebra
             DocMeta.setdocmeta!(AbstractAlgebra, :DocTestSetup, AbstractAlgebra.doctestsetup(); recursive = true)
-            doctest(AbstractAlgebra)'
+            doctest(AbstractAlgebra; meta = AbstractAlgebra.docmeta())'
       - name: "Process code coverage"
         uses: julia-actions/julia-processcoverage@v1
       - name: "Upload coverage data to Codecov"
