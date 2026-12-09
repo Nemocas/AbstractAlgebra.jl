@@ -296,7 +296,7 @@ Return a least common multiple of `f1` and the elements in `fs`.
 function lcm(f1::T, f2::T, fs::T...) where T <: RingElem
    return lcm(f1, lcm(f2, fs...))
 end
-lcm(f::RingElem) = lcm(f, zero(f))
+lcm(f::RingElem) = lcm(f, f)
 
 @doc raw"""
     gcdx(f::T, g::T) where T <: RingElem
