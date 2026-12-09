@@ -1954,20 +1954,25 @@ end
 ################################################################################
 
 # Overrides in effect before each doctest, restored after it
-const DOCTEST_SAVED_OVERRIDES = Union{Bool,Nothing}[]
+const DOCTEST_SAVED_OVERRIDES =
+   @NamedTuple{unicode::Union{Bool,Nothing}, zero_dots::Union{Bool,Nothing}}[]
 
 # Doctest output must not depend on the user's printing preferences, so the
 # doctest setup forces the defaults and the teardown restores the user's
 # settings. Called from `AbstractAlgebra.doctestsetup()` and
 # `AbstractAlgebra.doctestteardown()`.
 function doctest_printing_setup()
-   push!(DOCTEST_SAVED_OVERRIDES, ALLOW_UNICODE_OVERRIDE_VALUE[])
+   push!(DOCTEST_SAVED_OVERRIDES, (unicode = ALLOW_UNICODE_OVERRIDE_VALUE[],
+                                   zero_dots = ALLOW_ZERO_DOTS_OVERRIDE_VALUE[]))
    ALLOW_UNICODE_OVERRIDE_VALUE[] = false
+   ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = false
    return nothing
 end
 
 function doctest_printing_teardown()
-   ALLOW_UNICODE_OVERRIDE_VALUE[] = pop!(DOCTEST_SAVED_OVERRIDES)
+   saved = pop!(DOCTEST_SAVED_OVERRIDES)
+   ALLOW_UNICODE_OVERRIDE_VALUE[] = saved.unicode
+   ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = saved.zero_dots
    return nothing
 end
 

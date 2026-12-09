@@ -34,14 +34,12 @@ julia> M = identity_matrix(ZZ, 3)
 [0   1   0]
 [0   0   1]
 
-julia> old = allow_zero_dots(true; temporary = true);
+julia> allow_zero_dots(true; temporary = true);
 
 julia> M
 [1   .   .]
 [.   1   .]
 [.   .   1]
-
-julia> allow_zero_dots(old; temporary = true);
 ```
 
 ```@docs
