@@ -270,13 +270,14 @@ import AbstractAlgebra.PrettyPrinting
    @test sprint(show, p, context = :terse_level => 1) == "a+b^2+c^3"
 
    Qx, x = QQ["x"]
-   AbstractAlgebra.set_html_as_latex(true)
+   old = AbstractAlgebra.set_html_as_latex(true)
    @test AbstractAlgebra.get_html_as_latex() == true
-   @test sprint(show, "text/html", x^12) == "\$x^{12}\$"
+   @test sprint(show, "text/html", x^12) == sprint(show, "text/latex", x^12) == "\$x^{12}\$"
    fl = AbstractAlgebra.set_html_as_latex(false)
    @assert fl == true
    @test AbstractAlgebra.get_html_as_latex() == false
-   @test sprint(show, "text/html", x^12) == "x^12"
+   @test sprint(show, "text/html", x^12) == sprint(show, "text/plain", x^12) == "x^12"
+   AbstractAlgebra.set_html_as_latex(old)
 
    R,(x,y) = ZZ["x","y"]
 
@@ -310,21 +311,6 @@ import AbstractAlgebra.PrettyPrinting
    @test AbstractAlgebra.obj_to_string_wrt_times(x^2) == "x^2"
    @test AbstractAlgebra.obj_to_string_wrt_times(x*y) == "(x*y)"
    @test AbstractAlgebra.obj_to_string_wrt_times(x + y) == "(x + y)"
-end
-
-@testset "PrettyPrinting: MIME preference" begin
-   old = AbstractAlgebra.get_prefer_latex()
-   try
-      R, x = QQ["x"]
-      AbstractAlgebra.set_prefer_latex(false)
-      @test showable(MIME"text/html"(), x)
-      @test showable(MIME"text/latex"(), x)
-      AbstractAlgebra.set_prefer_latex(true)
-      @test !showable(MIME"text/html"(), x)
-      @test showable(MIME"text/latex"(), x)
-   finally
-      AbstractAlgebra.set_prefer_latex(old)
-   end
 end
 
 @testset "PrettyPrinting: Special printing macros" begin

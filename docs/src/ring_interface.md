@@ -365,21 +365,10 @@ expressify
 the specified type `MyElem`:
 
 ```julia
-function Base.show(io::IO, a::MyElem)
-  show_via_expressify(io, a)
-end
-
-function Base.show(io::IO, mi::MIME"text/plain", a::MyElem)
-  show_via_expressify(io, mi, a)
-end
-
-function Base.show(io::IO, mi::MIME"text/latex", a::MyElem)
-  show_via_expressify(io, mi, a)
-end
-
-function Base.show(io::IO, mi::MIME"text/html", a::MyElem)
-  show_via_expressify(io, mi, a)
-end
+Base.show(io::IO, a::MyElem)
+Base.show(io::IO, ::MIME"text/plain", a::MyElem)
+Base.show(io::IO, ::MIME"text/latex", a::MyElem)
+Base.show(io::IO, ::MIME"text/html", a::MyElem)
 ```
 
 As an example, assume that an object `f` of type `MyElem` has two components
@@ -453,6 +442,9 @@ expressify                 | output    | latex notes
 `String`: Strings are printed verbatim and should only be used as a last resort
 as they provide absolutely no precedence information on their contents.
 
+```@docs
+obj_to_latex_string
+```
 
 ### Unary operations
 
