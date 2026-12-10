@@ -270,13 +270,14 @@ import AbstractAlgebra.PrettyPrinting
    @test sprint(show, p, context = :terse_level => 1) == "a+b^2+c^3"
 
    Qx, x = QQ["x"]
-   AbstractAlgebra.set_html_as_latex(true)
+   old = AbstractAlgebra.set_html_as_latex(true)
    @test AbstractAlgebra.get_html_as_latex() == true
-   @test sprint(show, "text/html", x^12) == "\$x^{12}\$"
+   @test sprint(show, "text/html", x^12) == sprint(show, "text/latex", x^12) == "\$x^{12}\$"
    fl = AbstractAlgebra.set_html_as_latex(false)
    @assert fl == true
    @test AbstractAlgebra.get_html_as_latex() == false
-   @test sprint(show, "text/html", x^12) == "x^12"
+   @test sprint(show, "text/html", x^12) == sprint(show, "text/plain", x^12) == "x^12"
+   AbstractAlgebra.set_html_as_latex(old)
 
    R,(x,y) = ZZ["x","y"]
 
