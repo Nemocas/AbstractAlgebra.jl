@@ -242,7 +242,7 @@ end
 @doc raw"""
     gcd(f1::T, fs::T...) where T <: RingElem
 
-Return a greatest common divisor of `f` and the elements in `fs`.
+Return a greatest common divisor of `f1` and the elements in `fs`.
 """
 function gcd(f1::T, f2::T, fs::T...) where T <: RingElem
    return gcd(f1, gcd(f2, fs...))
