@@ -240,13 +240,14 @@ function gcd(fs::AbstractArray{<:T}) where T <: RingElem
 end
 
 @doc raw"""
-    gcd(f::T, g::T, hs::T...) where T <: RingElem
+    gcd(f1::T, fs::T...) where T <: RingElem
 
-Return a greatest common divisor of $f$, $g$ and the elements in `hs`.
+Return a greatest common divisor of `f1` and the elements in `fs`.
 """
-function gcd(f::T, g::T, hs::T...) where T <: RingElem
-   return gcd(f, gcd(g, hs...))
+function gcd(f1::T, f2::T, fs::T...) where T <: RingElem
+   return gcd(f1, gcd(f2, fs...))
 end
+gcd(f::RingElem) = gcd(f, zero(f))
 
 @doc raw"""
     gcd_with_cofactors(a::T, b::T) where T <: RingElem
@@ -288,13 +289,14 @@ function lcm(fs::AbstractArray{<:T}) where T <: RingElem
 end
 
 @doc raw"""
-    lcm(f::T, g::T, hs::T...) where T <: RingElem
+    lcm(f1::T, fs::T...) where T <: RingElem
 
-Return a least common multiple of $f$, $g$ and the elements in `hs`.
+Return a least common multiple of `f1` and the elements in `fs`.
 """
-function lcm(f::T, g::T, hs::T...) where T <: RingElem
-   return lcm(f, lcm(g, hs...))
+function lcm(f1::T, f2::T, fs::T...) where T <: RingElem
+   return lcm(f1, lcm(f2, fs...))
 end
+lcm(f::RingElem) = lcm(f, f)
 
 @doc raw"""
     gcdx(f::T, g::T) where T <: RingElem
@@ -327,11 +329,22 @@ function gcdx(a::T, b::T) where T <: RingElem
    return divexact(a, t), divexact(m11, t), divexact(m21, t)
 end
 
+@doc raw"""
+    gcdx(cs::T...) where T <: RingElem
+
+Return a tuple `d, ts...` such that `d` is the greatest common divisor of
+`cs...` and `d` is a linear combination of `cs...` with the coefficients
+given by `ts...`.
+
+!!! note
+    `cs...` must not be empty.
+"""
 function gcdx(a::T, b::T, cs::T...) where T <: RingElem
    d, s, t = gcdx(a, b)
    d, u, vs... = gcdx(d, cs...)
    return d, u*s, u*t, vs...
 end
+gcdx(f::RingElem) = gcdx(f, zero(f))[1:2]
 
 @doc raw"""
     gcdinv(f::T, g::T) where T <: RingElem
