@@ -54,6 +54,58 @@ end
    @test codomain(zhom) == Z4
 end
 
+@testset "Generic.ModuleHomomorphism.comparison" begin
+   # Compare generator images modulo relations, with the coefficient map fixed.
+   M = free_module(ZZ, 2)
+   Z4 = _cyclic_module(4)
+   f = hom(M, Z4, matrix(ZZ, 2, 1, [1, -2]))
+   g = hom(M, Z4, matrix(ZZ, 2, 1, [5, 2]))
+   h = hom(M, Z4, matrix(ZZ, 2, 1, [5, 3]))
+   @test f == g
+   @test f != h
+   @test hash(f) == hash(g)
+   @test Dict(f => 1)[g] == 1
+   @test matrix(f) == matrix(ZZ, 2, 1, [1, -2])
+   @test matrix(g) == matrix(ZZ, 2, 1, [5, 2])
+
+   u = ModuleIsomorphism(Z4, Z4, matrix(ZZ, 1, 1, [5]))
+   v = hom(Z4, Z4, matrix(ZZ, 1, 1, [1]))
+   @test u == v
+   @test hash(u) == hash(v)
+
+   R, x = polynomial_ring(QQ, "x")
+   F = free_module(R, 1)
+   N, _ = sub(F, [F([x^2])])
+   Q, _ = quo(F, N)
+   A = matrix(R, 1, 1, [one(R)])
+   B = matrix(R, 1, 1, [one(R) + x^2])
+   sigma = map_from_func(R, R, p -> evaluate(p, -x))
+   linear = hom(F, Q, A)
+   twisted = hom(F, Q, B; map = sigma)
+   same_twist = hom(F, Q, A; map = sigma)
+   explicit_identity = hom(F, Q, B; map = identity_map(R))
+   @test linear(gen(F, 1)) == twisted(gen(F, 1))
+   @test linear(F([x])) != twisted(F([x]))
+   @test_throws AbstractAlgebra.NotImplementedError linear == twisted
+   @test_throws AbstractAlgebra.NotImplementedError linear == same_twist
+   @test linear != hom(F, Q, matrix(R, 1, 1, [x]); map = sigma)
+   @test twisted == same_twist
+   @test hash(twisted) == hash(same_twist)
+   @test linear == explicit_identity
+   @test hash(linear) == hash(explicit_identity)
+
+   O = zero_matrix(R, 1, 1)
+   z = hom(F, Q, O)
+   twisted_zero = hom(F, Q, matrix(R, 1, 1, [x^2]); map = sigma)
+   @test z == twisted_zero
+   @test hash(z) == hash(twisted_zero)
+   @test hom(F, F, O) == hom(F, F, O; map = sigma)
+
+   @test_throws AbstractAlgebra.NotImplementedError hom(F, F, A) == hom(F, F, A; map = sigma)
+   @test hom(F, F, A) != hom(F, F, B; map = sigma)
+   @test hom(F, F, A) == hom(F, F, A; map = identity_map(R))
+end
+
 @testset "Generic.ModuleHomomorphism.kernel" begin
    for R in [ZZ, QQ]
       for iter = 1:100

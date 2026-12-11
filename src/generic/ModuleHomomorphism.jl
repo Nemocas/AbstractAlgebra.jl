@@ -72,16 +72,44 @@ end
 #
 ###############################################################################
 
+# An explicit identity map matches the default. For other coefficient maps,
+# only the same stored map is guaranteed to have the same action.
+function _module_coefficient_map(f::ModuleHomomorphism)
+  isdefined(f, :map) || return nothing
+  m = f.map
+  return m isa AbstractAlgebra.Map(AbstractAlgebra.IdentityMap) ? nothing : m
+end
+
+_module_coefficient_map(::ModuleIsomorphism) = nothing
+
 function Base.:(==)(a::Union{ModuleHomomorphism, ModuleIsomorphism}, b::Union{ModuleHomomorphism, ModuleIsomorphism})
   domain(a) === domain(b) || return false
-  codomain(a) === codomain(b) || return false
-  return matrix(a) == matrix(b)
+  C = codomain(a)
+  C === codomain(b) || return false
+
+  A, B = matrix(a), matrix(b)
+  if A != B
+    C isa FreeModule && return false
+    # The stored rows represent generator images before reduction in C.
+    all(i -> C(A[i:i, :]) == C(B[i:i, :]), 1:nrows(A)) || return false
+  end
+  _module_coefficient_map(a) === _module_coefficient_map(b) && return true
+
+  # The zero map is independent of the action on coefficients.
+  zero_images = C isa FreeModule ? iszero(A) : all(i -> iszero(C(A[i:i, :])), 1:nrows(A))
+  zero_images && return true
+  throw(NotImplementedError(:(==), a, b))
 end
 
 function Base.hash(a::Union{ModuleHomomorphism, ModuleIsomorphism}, h::UInt)
+  C = codomain(a)
+  A = matrix(a)
   h = hash(domain(a), h)
-  h = hash(codomain(a), h)
-  h = hash(matrix(a), h)
+  h = hash(C, h)
+  C isa FreeModule && return hash(A, h)
+  for i in 1:nrows(A)
+    h = hash(C(A[i:i, :]), h)
+  end
   return h
 end
 
