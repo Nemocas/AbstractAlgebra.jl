@@ -1881,6 +1881,30 @@ end
 
 ################################################################################
 #
+#  Printing defaults for doctests
+#
+################################################################################
+
+# Overrides in effect before each doctest, restored after it
+const DOCTEST_SAVED_OVERRIDES = Union{Bool,Nothing}[]
+
+# Doctest output must not depend on the user's printing preferences, so the
+# doctest setup forces the defaults and the teardown restores the user's
+# settings. Called from `AbstractAlgebra.doctestsetup()` and
+# `AbstractAlgebra.doctestteardown()`.
+function doctest_printing_setup()
+   push!(DOCTEST_SAVED_OVERRIDES, ALLOW_UNICODE_OVERRIDE_VALUE[])
+   ALLOW_UNICODE_OVERRIDE_VALUE[] = false
+   return nothing
+end
+
+function doctest_printing_teardown()
+   ALLOW_UNICODE_OVERRIDE_VALUE[] = pop!(DOCTEST_SAVED_OVERRIDES)
+   return nothing
+end
+
+################################################################################
+#
 #  IO context with indentation and lowercasing
 #
 ################################################################################
