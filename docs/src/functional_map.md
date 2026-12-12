@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Functional maps
 
 A functional map in AbstractAlgebra is a map which can be applied by evaluating a Julia

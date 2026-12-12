@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Free associative algebras
 
 AbstractAlgebra.jl provides a module, implemented in `src/FreeAssociativeAlgebra.jl` for

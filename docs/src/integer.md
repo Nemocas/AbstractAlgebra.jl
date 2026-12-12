@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Integer ring
 
 AbstractAlgebra.jl provides a module, implemented in `src/julia/Integer.jl` for

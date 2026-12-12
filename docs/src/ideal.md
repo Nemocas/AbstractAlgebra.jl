@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Ideal functionality
 
 AbstractAlgebra.jl provides a module, implemented in `src/generic/Ideal.jl` for

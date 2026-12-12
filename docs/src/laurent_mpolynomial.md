@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Sparse distributed multivariate Laurent polynomials
 
 Every element of the multivariate Laurent polynomial ring

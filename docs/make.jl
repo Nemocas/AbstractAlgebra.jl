@@ -14,6 +14,7 @@ makedocs(
          modules = [AbstractAlgebra],
          clean = true,
          doctest = run_doctests,
+         meta = AbstractAlgebra.docmeta(),
          checkdocs = :none,
          pages    = [
              "index.md",

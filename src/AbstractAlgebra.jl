@@ -511,6 +511,16 @@ function doctestsetup()
   return :(using AbstractAlgebra; AbstractAlgebra.set_current_module(@__MODULE__))
 end
 
+# Defaults for the `@meta` settings of every documentation page, passed to
+# Documenter's `makedocs` and `doctest` so that no page has to repeat them.
+function docmeta()
+  return Dict(
+    :CurrentModule => AbstractAlgebra,
+    :CollapsedDocStrings => true,
+    :DocTestSetup => doctestsetup(),
+  )
+end
+
 ###############################################################################
 #
 #   Utils

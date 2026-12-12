@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Universal ring
 
 AbstractAlgebra provides a module, implemented in `src/UniversalRing.jl` for

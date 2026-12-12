@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Series Ring Interface
 
 Univariate power series rings are supported in AbstractAlgebra in a variety of different

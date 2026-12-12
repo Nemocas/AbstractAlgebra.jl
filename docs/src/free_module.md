@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Free Modules and Vector Spaces
 
 AbstractAlgebra allows the construction of free modules of any rank over any

@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Cached maps
 
 All basic map (i.e. those not built up from other maps) in AbstractAlgebra can be

@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Finitely presented modules
 
 AbstractAlgebra allows the construction of finitely presented modules (i.e.
