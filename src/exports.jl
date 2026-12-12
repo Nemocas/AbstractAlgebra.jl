@@ -133,6 +133,7 @@ export add_row!
 export addmul!
 export addmul_delayed_reduction!
 export allow_unicode
+export allow_zero_dots
 export annihilator
 export base_field
 export base_ring
@@ -373,6 +374,7 @@ export is_zero
 export is_zero_column
 export is_zero_divisor
 export is_zero_divisor_with_annihilator
+export is_zero_dots_allowed
 export is_zero_entry
 export is_zero_row
 export isomorphism
@@ -623,6 +625,7 @@ export weak_popov
 export weak_popov_with_transform
 export weights
 export with_unicode
+export with_zero_dots
 export zero
 export zero!
 export zero_matrix

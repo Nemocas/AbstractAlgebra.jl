@@ -21,3 +21,30 @@ domains and Popov forms over polynomial rings.
 The following sections describe how to construct matrices, access and modify
 their entries, compute with them, and use the parent objects associated to
 matrices.
+
+## Printing
+
+By default, every entry of a matrix is printed. Printing zero entries as `.`
+makes the structure of sparse matrices easier to see. This is off by default
+and can be switched on for the current session, or permanently via
+Preferences.jl by omitting `temporary = true`.
+
+```jldoctest
+julia> M = identity_matrix(ZZ, 3)
+[1   0   0]
+[0   1   0]
+[0   0   1]
+
+julia> allow_zero_dots(true; temporary = true);
+
+julia> M
+[1   .   .]
+[.   1   .]
+[.   .   1]
+```
+
+```@docs
+allow_zero_dots
+is_zero_dots_allowed
+with_zero_dots
+```
