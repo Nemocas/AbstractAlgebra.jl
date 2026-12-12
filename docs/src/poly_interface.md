@@ -243,20 +243,3 @@ functionality provided by AbstractAlgebra.jl, using the same interface.
 
 Obviously additional functionality can also be added to that provided by
 AbstractAlgebra.jl on an ad hoc basis.
-
-### Similar
-
-The `similar` function is available for all univariate polynomial types, but
-new polynomial rings can define a specialised version of it if required.
-
-```julia
-similar(x::MyPoly{T}, R::Ring=base_ring(x), var::VarName=var(parent(x))) where T <: RingElem
-```
-
-Construct the zero polynomial with the given variable and coefficients in the
-given ring, if specified, and with the defaults shown if not.
-
-Custom polynomial rings may choose which polynomial type is best-suited to
-return for any given arguments. If they don't specialise the function the
-default polynomial type returned is a `Generic.Poly`.
-
