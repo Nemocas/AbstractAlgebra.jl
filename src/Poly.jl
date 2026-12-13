@@ -372,36 +372,6 @@ end
 
 ###############################################################################
 #
-#   Similar and zero
-#
-###############################################################################
-
-function similar(x::PolyRingElem, R::Ring, s::VarName=var(parent(x)); cached::Bool=true)
-   TT = elem_type(R)
-   V = Vector{TT}(undef, 0)
-   p = Generic.Poly{TT}(V)
-   # Default similar is supposed to return a polynomial
-   if base_ring(x) === R && Symbol(s) == var(parent(x)) && x isa Generic.Poly{TT}
-      # steal parent in case it is not cached
-      p.parent = parent(x)
-   else
-      p.parent = Generic.PolyRing{TT}(R, Symbol(s), cached)
-   end
-   p = set_length!(p, 0)
-   return p
-end
-
-similar(x::PolyRingElem, var::VarName=var(parent(x)); cached::Bool=true) =
-   similar(x, base_ring(x), Symbol(var); cached)
-
-zero(p::PolyRingElem, R::Ring, var::VarName=var(parent(p)); cached::Bool=true) =
-   similar(p, R, var; cached=cached)
-
-zero(p::PolyRingElem, var::VarName=var(parent(p)); cached::Bool=true) =
-   similar(p, base_ring(p), var; cached=cached)
-
-###############################################################################
-#
 #   polynomial constructor
 #
 ###############################################################################

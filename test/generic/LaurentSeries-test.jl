@@ -179,66 +179,6 @@ end
    @test AbstractAlgebra.is_known(characteristic, K)
 end
 
-@testset "Generic.LaurentSeries.similar" begin
-   R, x = laurent_series_ring(ZZ, 10, "x")
-
-   for iters = 1:10
-      f = rand(R, 0:10, -10:10)
-
-      g = similar(f, QQ, "y")
-      h = similar(f, "y")
-      k = similar(f)
-      m = similar(f, QQ, 5)
-      n = similar(f, 5)
-
-      @test isa(g, Generic.LaurentSeriesFieldElem)
-      @test isa(h, Generic.LaurentSeriesRingElem)
-      @test isa(k, Generic.LaurentSeriesRingElem)
-      @test isa(m, Generic.LaurentSeriesFieldElem)
-      @test isa(n, Generic.LaurentSeriesRingElem)
-
-      @test base_ring(g) === QQ
-      @test base_ring(m) === QQ
-
-      @test parent(g).S == :y
-      @test parent(h).S == :y
-
-      @test iszero(g)
-      @test iszero(h)
-      @test iszero(k)
-      @test iszero(m)
-      @test iszero(n)
-
-      @test parent(g) !== parent(f)
-      @test parent(h) !== parent(f)
-      @test parent(k) === parent(f)
-      @test parent(m) !== parent(f)
-      @test parent(n) !== parent(f)
-
-      p = similar(f, cached=false)
-      q = similar(f, "z", cached=false)
-      r = similar(f, "z", cached=false)
-      s = similar(f)
-      t = similar(f)
-
-      @test parent(p) === parent(f)
-      @test parent(q) !== parent(r)
-      @test parent(s) === parent(t)
-
-      g = zero(f, QQ, "y")
-      h = zero(f, "y")
-      k = zero(f)
-      m = zero(f, QQ, 5)
-      n = zero(f, 5)
-
-      @test isa(g, Generic.LaurentSeriesFieldElem)
-      @test isa(h, Generic.LaurentSeriesRingElem)
-      @test isa(k, Generic.LaurentSeriesRingElem)
-      @test isa(m, Generic.LaurentSeriesFieldElem)
-      @test isa(n, Generic.LaurentSeriesRingElem)
-   end
-end
-
 @testset "Generic.LaurentSeries.change_base_ring" begin
    Zx, x = laurent_series_ring(ZZ, 10, "x")
    @test 1 == map_coefficients(sqrt, x^0)

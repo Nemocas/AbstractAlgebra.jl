@@ -102,55 +102,6 @@ end
 
 ###############################################################################
 #
-#   Similar and zero
-#
-###############################################################################
-
-function similar(x::AbsPowerSeriesRingElem, R::Ring, max_prec::Int, s::VarName=var(parent(x)); cached::Bool=true)
-   TT = elem_type(R)
-   V = Vector{TT}(undef, 0)
-   p = Generic.AbsSeries{TT}(V, 0, max_prec)
-   # Default similar is supposed to return a Generic series
-   if base_ring(x) === R && Symbol(s) == var(parent(x)) &&
-            x isa Generic.AbsSeries{TT} &&
-            max_precision(parent(x)) == max_prec
-      # steal parent in case it is not cached
-      p.parent = parent(x)
-   else
-      p.parent = Generic.AbsPowerSeriesRing{TT}(R, max_prec, Symbol(s), cached)
-   end
-   return p
-end
-
-similar(x::AbsPowerSeriesRingElem, R::Ring,
-                                   var::VarName=var(parent(x)); cached::Bool=true) =
-   similar(x, R, max_precision(parent(x)), Symbol(var); cached)
-
-similar(x::AbsPowerSeriesRingElem, max_prec::Int,
-                                   var::VarName=var(parent(x)); cached::Bool=true) =
-   similar(x, base_ring(x), max_prec, Symbol(var); cached)
-
-similar(x::AbsPowerSeriesRingElem, var::VarName=var(parent(x)); cached::Bool=true) =
-   similar(x, base_ring(x),
-                  max_precision(parent(x)), Symbol(var); cached)
-
-zero(a::AbsPowerSeriesRingElem, R::Ring, max_prec::Int, var::VarName=var(parent(a)); cached::Bool=true) =
-   similar(a, R, max_prec, var; cached)
-
-
-zero(a::AbsPowerSeriesRingElem, R::Ring, var::VarName=var(parent(a)); cached::Bool=true) =
-   similar(a, R, var; cached)
-
-
-zero(a::AbsPowerSeriesRingElem, max_prec::Int, var::VarName=var(parent(a)); cached::Bool=true) =
-   similar(a, max_prec, var; cached)
-
-
-zero(a::AbsPowerSeriesRingElem, var::VarName=var(parent(a)); cached::Bool=true) =
-   similar(a, var; cached)
-
-###############################################################################
-#
 #   abs_series constructor
 #
 ###############################################################################
