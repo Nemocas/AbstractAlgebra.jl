@@ -1610,6 +1610,10 @@ end
          @test f == h
       end
    end
+
+   # Sorting terms with equal exponent vectors in degrevlex
+   R, (x, y) = polynomial_ring(ZZ, ["x", "y"]; internal_ordering = :degrevlex)
+   @test R([ZZ(3), ZZ(4)], [[1, 2], [1, 2]]) == 7*x*y^2
 end
 
 @testset "Generic.MPoly.to_univariate" begin
