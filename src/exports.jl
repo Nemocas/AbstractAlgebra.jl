@@ -252,9 +252,9 @@ export gcdinv
 export gcdx
 export gen
 export gens
+export get_active_probably_correct_families
 export get_attribute
 export get_attribute!
-export get_active_probably_correct_funcs
 export get_probably_correct_mode
 export graeffe_transform
 export gram
@@ -560,13 +560,13 @@ export scalar_matrix
 export section_map
 export set_attribute!
 export set_coefficient!
-export set_probably_correct_mode
 export set_exponent_vector!
 export set_exponent_word!
 export set_length!
 export set_limit!
 export set_precision
 export set_precision!
+export set_probably_correct_mode
 export set_valuation!
 export setcoeff!
 export setpermstyle
