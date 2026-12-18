@@ -13,6 +13,7 @@ export @perm_str
 export @polynomial_ring
 export @power_series_ring
 export @rational_function_field
+export @record_probably_correct_step
 export @req
 export @universal_polynomial_ring
 export @v_do
@@ -128,6 +129,7 @@ export abs_series_type
 export add!
 export add_column
 export add_column!
+export add_probably_correct_family
 export add_row
 export add_row!
 export addmul!
@@ -248,8 +250,10 @@ export gcdinv
 export gcdx
 export gen
 export gens
+export get_active_probably_correct_families
 export get_attribute
 export get_attribute!
+export get_probably_correct_mode
 export graeffe_transform
 export gram
 export has_attribute
@@ -496,6 +500,8 @@ export preimage
 export preimage_map
 export prime
 export primpart
+export probably_correct_steps_clear
+export probably_correct_steps_get
 export pseudo_inv
 export pseudodivrem
 export pseudorem
@@ -557,6 +563,7 @@ export set_length!
 export set_limit!
 export set_precision
 export set_precision!
+export set_probably_correct_mode
 export set_valuation!
 export setcoeff!
 export setpermstyle
