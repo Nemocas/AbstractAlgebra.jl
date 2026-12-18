@@ -176,7 +176,7 @@ We shall need the following function and macro:
 ```
 The first returns `true` iff _probably correct mode_ for the specified family is enabled.
 The second records an only probably correct step, where
-*   `fn_name::Symbol`   indicates the name of function which was called
+*   `fn_name::Symbol`   indicates the name of function which invoked the macro
 *   `argv::Tuple`       contains the argument values supplied
 *   `result::Any`       is the result produced
 
