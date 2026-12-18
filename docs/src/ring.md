@@ -170,6 +170,9 @@ mutate the value.
 Note the exclamation point is a convention, which indicates that the object may be
 mutated in-place.
 
+These operators may skip input validation, so callers must ensure that the arguments
+satisfy the operation's preconditions.
+
 To make use of these functions, one must be certain that no other references are held
 to the object being mutated, otherwise those values will also be changed!
 
