@@ -13,7 +13,7 @@ export @perm_str
 export @polynomial_ring
 export @power_series_ring
 export @rational_function_field
-export @record_dodgy_step
+export @record_probably_correct_step
 export @req
 export @universal_polynomial_ring
 export @v_do
@@ -129,7 +129,7 @@ export abs_series_type
 export add!
 export add_column
 export add_column!
-export add_dodgy_func
+export add_probably_correct_family
 export add_row
 export add_row!
 export addmul!
@@ -213,8 +213,6 @@ export divexact_right
 export divhigh
 export divides
 export divides!
-export dodgy_steps_clear
-export dodgy_steps_get
 export domain
 export downscale
 export echelon_form
@@ -256,8 +254,8 @@ export gen
 export gens
 export get_attribute
 export get_attribute!
-export get_active_dodgy_funcs
-export get_dodgy_mode
+export get_active_probably_correct_funcs
+export get_probably_correct_mode
 export graeffe_transform
 export gram
 export has_attribute
@@ -505,6 +503,8 @@ export preimage
 export preimage_map
 export prime
 export primpart
+export probably_correct_steps_clear
+export probably_correct_steps_get
 export pseudo_inv
 export pseudodivrem
 export pseudorem
@@ -560,7 +560,7 @@ export scalar_matrix
 export section_map
 export set_attribute!
 export set_coefficient!
-export set_dodgy_mode
+export set_probably_correct_mode
 export set_exponent_vector!
 export set_exponent_word!
 export set_length!
