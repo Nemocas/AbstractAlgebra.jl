@@ -1,46 +1,46 @@
 using Test
 
 @testset "ProbablyCorrect foundations" begin
-  add_dodgy_func(:JustForTesting)
-  set_dodgy_mode(true)
-  set_dodgy_mode(:JustForTesting, false)
-  @test !get_dodgy_mode(:JustForTesting)
-  set_dodgy_mode(false)
-  @test !get_dodgy_mode(:JustForTesting)
+  add_probably_correct_func(:JustForTesting)
+  set_probably_correct_mode(true)
+  set_probably_correct_mode(:JustForTesting, false)
+  @test !get_probably_correct_mode(:JustForTesting)
+  set_probably_correct_mode(false)
+  @test !get_probably_correct_mode(:JustForTesting)
   function test_func(n::Int)
     (n >= 0) && return n
-    get_dodgy_mode(:JustForTesting) && @record_dodgy_step(:test_func, (n,), -n)
+    get_probably_correct_mode(:JustForTesting) && @record_probably_correct_step(:test_func, (n,), -n)
     return -n
   end
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   test_func(1);
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   test_func(-1);
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   
-  set_dodgy_mode(:JustForTesting)
-  @test get_active_dodgy_funcs() == [:JustForTesting]
+  set_probably_correct_mode(:JustForTesting)
+  @test get_active_probably_correct_funcs() == [:JustForTesting]
   test_func(1);
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   test_func(-1);
-  @test length(dodgy_steps_get()) == 1
+  @test length(probably_correct_steps_get()) == 1
 
-  dodgy_steps_clear()
-  @test is_empty(dodgy_steps_get())
+  probably_correct_steps_clear()
+  @test is_empty(probably_correct_steps_get())
 
-  set_dodgy_mode(:JustForTesting, false)
-  @test is_empty(dodgy_steps_get())
+  set_probably_correct_mode(:JustForTesting, false)
+  @test is_empty(probably_correct_steps_get())
   test_func(1);
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   test_func(-1);
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   
-  set_dodgy_mode()
+  set_probably_correct_mode()
   test_func(1);
-  @test is_empty(dodgy_steps_get())
+  @test is_empty(probably_correct_steps_get())
   test_func(-1);
-  @test length(dodgy_steps_get()) == 1
+  @test length(probably_correct_steps_get()) == 1
 
-  dodgy_steps_clear()
-  set_dodgy_mode(false)
+  probably_correct_steps_clear()
+  set_probably_correct_mode(false)
 end
