@@ -99,6 +99,10 @@ function deepcopy_internal(a::GFElem{T}, dict::IdDict) where T <: Integer
    return GFElem{T}(deepcopy_internal(a.d, dict), R)
 end
 
+function mutable_copy(a::GFElem{T}) where T <: Integer
+   return GFElem{T}(mutable_copy(a.d), parent(a))
+end
+
 ###############################################################################
 #
 #   AbstractString I/O
@@ -130,7 +134,7 @@ pretty_eq(x::GFElem, y::GFElem) = (x == y)
 
 function -(x::GFElem{T}) where T <: Integer
    if x.d == 0
-      return deepcopy(x)
+      return mutable_copy(x)
    else
       R = parent(x)
       return GFElem{T}(R.p - x.d, R)
@@ -191,25 +195,15 @@ function ^(x::GFElem{T}, y::Integer) where T <: Integer
    if x.d == 0
       y == 0 && return one(R)
       y < 0 && throw(DivideError())
-      return deepcopy(x)
+      return mutable_copy(x)
    end
    y = convert(T, mod(y, p - 1))::T
    if y == 0
       return one(R)
    elseif y == 1
-      return deepcopy(x)
+      return mutable_copy(x)
    end
-   bit = T(1) << (ndigits(y, base = 2) - 1)
-   z = x
-   bit >>= 1
-   while bit != 0
-      z = z*z
-      if (bit & y) != 0
-         z *= x
-      end
-      bit >>= 1
-   end
-   return z
+   return internal_power_left_to_right(x, y)
 end
 
 ###############################################################################

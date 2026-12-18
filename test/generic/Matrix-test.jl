@@ -3287,7 +3287,7 @@ end
          M = rand(S, -5:5)
 
          p1 = charpoly(U, M)
-         p2 = charpoly_danilevsky!(U, M)
+         p2 = AbstractAlgebra.charpoly_danilevsky!(U, M)
 
          @test p1 == p2
       end
@@ -3296,7 +3296,7 @@ end
          M = rand(S, -5:5)
 
          p1 = charpoly(U, M)
-         p2 = charpoly_danilevsky_ff!(U, M)
+         p2 = AbstractAlgebra.charpoly_danilevsky_ff!(U, M)
 
          @test p1 == p2
       end
@@ -4129,6 +4129,19 @@ end
 
    @test fflu(N3) == fflu(M) # tests that deepcopy is correct
    @test M2 == M
+
+   # writing to a copy of a view leaves the viewed matrix intact
+   V = mutable_copy(N1)
+   @test V isa typeof(N1)
+   @test V == N1
+   V[1, 1] = 100
+   @test M2 == M
+
+   # a copy of a view does not share the index vectors
+   rows = [1, 2]
+   V = mutable_copy(view(M, rows, :))
+   reverse!(rows)
+   @test V == M[1:2, :]
 
    for i in [ 1:1, 1:2, : ], j in [ 1:1, 1:2, : ]
      v = @view M[i,j]

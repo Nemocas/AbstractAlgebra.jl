@@ -190,6 +190,29 @@ end
    @test a == 1//(x - 1)
 
    @test isequal(a, 1//(x - 1))
+
+   @test isequal(a, -1//(-x + 1))
+
+   @test !isequal(a, 1//(x + 1))
+
+   @test hash(a) == hash(1//(x - 1))
+
+   @test hash(x//(x + 1)) != hash((x + 1)//x)
+
+   # stored parts that match only in part
+   R, y = polynomial_ring(QQ, "y")
+   b = 1//(2y + 2)
+   z = b - b
+
+   @test denominator(z, false) != 1
+   @test z == zero(parent(b))
+   @test isequal(z, zero(parent(b)))
+   @test b != 2//(2y + 2)
+   @test !isequal(b, 2//(2y + 2))
+   @test b != 1//(2y + 1)
+   @test !isequal(b, 1//(2y + 1))
+   @test b == -1//(-2y - 2)
+   @test isequal(b, -1//(-2y - 2))
 end
 
 @testset "Generic.FracFieldElem.adhoc_comparison" begin
@@ -249,6 +272,11 @@ end
 
       @test divexact(a*b, b) == a
       @test divexact((a + b)*c, c) == divexact(a*c, c) + divexact(b*c, c)
+   end
+
+   for F in (K, fraction_field(polynomial_ring(ZZ, 2)[1])), check in (true, false)
+      @test_throws DivideError divexact(one(F), zero(F); check)
+      @test_throws DivideError divexact(zero(F), zero(F); check)
    end
 end
 

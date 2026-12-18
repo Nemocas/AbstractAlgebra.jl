@@ -51,7 +51,7 @@ end
 @doc raw"""
     evaluation_points(K::Field, n::Int) -> Vector{FieldElem}
 
-If $K$ contains at least $n$ elements, this function returns a vector $v$ with $n$ distinct elements from $K$. Otherwise it returns an empty vector. 
+If $K$ contains at least $n$ elements, this function returns a vector $v$ with $n$ distinct elements from $K$. Otherwise it returns an empty vector.
 """
 function evaluation_points(K::Field, n::Int)
    @req n > 0 "n must be positive."

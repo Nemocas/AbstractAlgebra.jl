@@ -372,6 +372,13 @@ end
 
    @test length(h) == 3
 
+   # the result is a length, and coefficients of degree >= n are ignored
+   k = x^3 + 2x
+   for (n, len) in [(4, 4), (3, 2), (2, 2), (1, 0), (0, 0)]
+      @test normalise(k, n) == len
+      @test AbstractAlgebra._normalised_length(k, n) == len
+   end
+
    @test canonical_unit(-x*y + x + 1) == -1
 
    @test deepcopy(h) == h
@@ -1333,6 +1340,9 @@ if false
             p = mulmod(p, f, g)
          end
       end
+
+      R, x = polynomial_ring(GF(2), :x)
+      @test powermod(x, typemin(Int), x^2 + x + 1) == x
    end
 end
 
@@ -2256,16 +2266,18 @@ end
    for iter in 1:100
       f = rand(R, 1:5, -10:10)
       g = rand(R, 1:5, -10:10)
-      r, u, v = gcdx(f, g)
+      h = rand(R, -1:5, -10:10)
 
+      r, u, v = gcdx(f, g)
       @test u*f + v*g == r
       @test r == gcd(f, g)
 
-      h = R()
-      h = rand(R, -1:5, -10:10)
       r, u, v = gcdx(f*h, g*h)
-
       @test (u*f + v*g)*h == r
+
+      r, u, v, w = gcdx(f, g, h)
+      @test u*f + v*g + w*h == r
+      @test r == gcd(f, g, h)
    end
 
    # Characteristic p ring

@@ -213,6 +213,10 @@ function deepcopy_internal(a::AbsMSeries, dict::IdDict)
     return parent(a)(deepcopy_internal(poly(a), dict), a.prec)
 end
 
+function mutable_copy(a::AbsMSeries)
+    return parent(a)(mutable_copy(poly(a)), a.prec)
+end
+
 # In an unweighted ring the polynomial may hold terms beyond the precision
 function _truncated_poly(a::AbsMSeries)
     parent(a).weighted_prec == -1 || return poly(a)
@@ -454,22 +458,9 @@ function ^(a::AbsMSeries, b::Int)
     elseif is_constant(poly(a))
         return R(poly(a)^b, a.prec)
     elseif b == 1
-        return deepcopy(a)
+        return mutable_copy(a)
     end
-    bit = ~((~UInt(0)) >> 1)
-    while (UInt(bit) & b) == 0
-        bit >>= 1
-    end
-    z = a
-    bit >>= 1
-    while bit !=0
-        z = z*z
-        if (UInt(bit) & b) != 0
-            z *= a
-        end
-        bit >>= 1
-    end
-    return z
+    return AbstractAlgebra.internal_power_left_to_right(a, b)
 end
 
 ###############################################################################
@@ -561,6 +552,7 @@ currently assumes $y$ is an invertible series.
 """
 function divexact(x::AbsMSeries{T}, y::AbsMSeries{T}; check::Bool=true) where T <: RingElement
     check_parent(x, y)
+    iszero(y) && throw(DivideError())
     return x*inv(y)
 end
 

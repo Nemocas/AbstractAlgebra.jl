@@ -70,6 +70,11 @@ function deepcopy_internal(a::AbsSeries{T}, dict::IdDict) where T <: RingElement
    return parent(a)(coeffs, length(a), precision(a))
 end
 
+function mutable_copy(a::AbsSeries{T}) where T <: RingElement
+   coeffs = T[mutable_copy(coeff(a, i - 1)) for i in 1:length(a)]
+   return parent(a)(coeffs, length(a), precision(a))
+end
+
 characteristic(R::AbsPowerSeriesRing) = characteristic(base_ring(R))
 is_known(::typeof(characteristic), R::AbsPowerSeriesRing) = is_known(characteristic, base_ring(R))
 
@@ -278,11 +283,11 @@ function add!(c::AbsSeries{T}, a::AbsSeries{T}, b::AbsSeries{T}) where T <: Ring
       i += 1
    end
    while i <= lena
-      c.coeffs[i] = deepcopy(coeff(a, i - 1))
+      c.coeffs[i] = mutable_copy(coeff(a, i - 1))
       i += 1
    end
    while i <= lenb
-      c.coeffs[i] = deepcopy(coeff(b, i - 1))
+      c.coeffs[i] = mutable_copy(coeff(b, i - 1))
       i += 1
    end
    c.length = normalise(c, i - 1)

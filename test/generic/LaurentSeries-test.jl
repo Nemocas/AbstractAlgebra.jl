@@ -742,6 +742,9 @@ end
    @test isequal(f*f, f^2)
    @test isequal(f^0, one(R))
 
+   L, t = laurent_series_field(GF(2), 8, :t)
+   @test (1 + t)^typemin(Int) == one(L)
+
    R, x = laurent_series_ring(ZZ, 10, "x")
    f = 1 + x
    @test isequal(f^typemin(Int), (f^2)^div(typemin(Int), 2))
@@ -940,6 +943,11 @@ end
               @test_throws ErrorException sqrt(s*x)
           end
       end
+
+      @test is_square(O(x^3))
+      @test isequal(sqrt(O(x^3)), O(x^2))
+      @test isequal(is_square_with_sqrt(O(x^3)), (true, O(x^2)))
+      @test isequal(sqrt(O(x^-3)), O(x^-1))
    end
 
     R, = residue_field(ZZ, 2)

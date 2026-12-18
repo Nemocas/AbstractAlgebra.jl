@@ -63,7 +63,7 @@ import AbstractAlgebra: Generic.normalize!
         K, (t1,t2,t3) = laurent_polynomial_ring(QQ, ["t1","t2","t3"])
         Kp, (tp1,tp2,tp3) = puiseux_polynomial_ring(QQ,["t1","t2","t3"])
 
-	      @test K == base_ring(Kp)
+        @test K == base_ring(Kp)
         @test QQ == coefficient_ring(Kp)
         @test ngens(Kp) == 3
         @test gens(Kp) == [tp1,tp2,tp3]
@@ -143,6 +143,10 @@ import AbstractAlgebra: Generic.normalize!
         @test divexact(g, QQ(2)) == (1//2)*u^(1//2) + (1//2)*v^(1//3)
         @test divexact(2*g, QQ(2)) == g
         @test_throws ArgumentError divexact(g, QQ(0))
+        for check in (true, false)
+            @test_throws DivideError divexact(one(K), zero(K); check)
+            @test_throws DivideError divexact(zero(K), zero(K); check)
+        end
         # TODO: add some more divexact tests
 
         g = u^(1//2)*v^(2//3) + w^(1//4)

@@ -44,9 +44,22 @@ function Base.denominator(a::FracFieldElem, canonicalise::Bool=true)
    end
 end
 
+function _canonical_num_den(a::FracFieldElem)
+   u = canonical_unit(a.den)
+   isone(u) && return a.num, a.den
+   return divexact(a.num, u), divexact(a.den, u)
+end
+
 function deepcopy_internal(a::FracFieldElem{T}, dict::IdDict) where {T <: RingElem}
    v = FracFieldElem{T}(deepcopy_internal(numerator(a, false), dict),
                deepcopy_internal(denominator(a, false), dict))
+   v.parent = parent(a)
+   return v
+end
+
+function mutable_copy(a::FracFieldElem{T}) where {T <: RingElem}
+   v = FracFieldElem{T}(mutable_copy(numerator(a, false)),
+                        mutable_copy(denominator(a, false)))
    v.parent = parent(a)
    return v
 end
@@ -215,7 +228,7 @@ function mul!(c::FracFieldElem{T}, a::FracFieldElem{T}, b::FracFieldElem{T}) whe
       gd = gcd(n1, d2)
       if isone(gd)
          c.num = n1*n2
-         c.den = deepcopy(d2)
+         c.den = mutable_copy(d2)
       else
          c.num = divexact(n1, gd)*n2
          c.den = divexact(d2, gd)
@@ -224,7 +237,7 @@ function mul!(c::FracFieldElem{T}, a::FracFieldElem{T}, b::FracFieldElem{T}) whe
       gd = gcd(n2, d1)
       if isone(gd)
          c.num = n2*n1
-         c.den = deepcopy(d1)
+         c.den = mutable_copy(d1)
       else
          c.num = divexact(n2, gd)*n1
          c.den = divexact(d1, gd)
@@ -254,11 +267,11 @@ function add!(c::FracFieldElem{T}, a::FracFieldElem{T}, b::FracFieldElem{T}) whe
    if d1 == d2
       c.num = n1 + n2
       if isone(d1)
-         c.den = deepcopy(d1)
+         c.den = mutable_copy(d1)
       else
          gd = gcd(c.num, d1)
          if isone(gd)
-            c.den = deepcopy(d1)
+            c.den = mutable_copy(d1)
          else
             c.num = divexact(c.num, gd)
             c.den = divexact(d1, gd)
@@ -266,10 +279,10 @@ function add!(c::FracFieldElem{T}, a::FracFieldElem{T}, b::FracFieldElem{T}) whe
       end
    elseif isone(d1)
       c.num = n1*d2 + n2
-      c.den = deepcopy(d2)
+      c.den = mutable_copy(d2)
    elseif isone(d2)
       c.num = n1 + n2*d1
-      c.den = deepcopy(d1)
+      c.den = mutable_copy(d1)
    else
       gd = gcd(d1, d2)
       if isone(gd)

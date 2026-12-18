@@ -46,7 +46,7 @@ function AbstractAlgebra.compose(f::ModuleHomomorphism, g::ModuleHomomorphism)
    @assert f.is_left == g.is_left
    m1 = f.matrix
    local mp::Union{Nothing, Map} = nothing
-   if isdefined(g, :map) 
+   if isdefined(g, :map)
      m1 = map_entries(g.map, m1)
      mp = g.map
    end

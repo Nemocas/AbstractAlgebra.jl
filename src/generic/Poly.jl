@@ -59,15 +59,16 @@ function set_coefficient!(c::Poly{T}, n::Int, a::T) where T <: Integer
 end
 
 @doc raw"""
-    normalise(f::PolynomialElem, n::Int)
-    normalise(f::SeriesElem, n::Int)
+    normalise(f::Generic.Poly, n::Int)
+    normalise(f::Generic.NCPoly, n::Int)
 
-Given `f` whose underlying polynomial has length at most `n`, including any
-leading zero coefficients, return the length that polynomial has once those
-are discarded. The polynomial itself is not modified.
+Given a polynomial whose length is currently `n`, including any leading zero
+coefficients, return the length of the normalised polynomial (either zero or
+the length of the polynomial with nonzero leading coefficient). Note that the
+function does not actually perform the normalisation.
 
-This function is part of the internal interface for polynomials and series;
-user code should normally not need to invoke it.
+This is an implementation detail of `Generic.Poly` and `Generic.NCPoly`, not
+part of the polynomial interface.
 """
 function normalise(a::Poly, n::Int)
    while n > 0 && iszero(a.coeffs[n])
@@ -86,7 +87,11 @@ function deepcopy_internal(a::Poly{T}, dict::IdDict) where T <: RingElement
    return parent(a)(coeffs)
 end
 
-Base.copy(f::Poly) = deepcopy(f)
+function mutable_copy(a::Poly{T}) where T <: RingElement
+   return parent(a)(T[mutable_copy(a.coeffs[i]) for i in 1:length(a)])
+end
+
+Base.copy(f::Poly) = mutable_copy(f)
 
 ###############################################################################
 #
@@ -254,10 +259,10 @@ function mul!(c::Poly{T}, a::Poly{T}, b::Poly{T}) where T <: RingElement
       c = set_length!(c, 0)
    else
       if a === c
-         a = deepcopy(a)
+         a = mutable_copy(a)
       end
       if b === c
-         b = deepcopy(b)
+         b = mutable_copy(b)
       end
 
       t = base_ring(a)()
@@ -309,12 +314,12 @@ function add!(c::Poly{T}, a::Poly{T}, b::Poly{T}) where T <: RingElement
    end
    while i <= lena
       # mutating operators must ensure they don't introduce new aliasing
-      c = setcoeff!(c, i - 1, deepcopy(coeff(a, i - 1)))
+      c = setcoeff!(c, i - 1, mutable_copy(coeff(a, i - 1)))
       i += 1
    end
    while i <= lenb
       # mutating operators must ensure they don't introduce new aliasing
-      c = setcoeff!(c, i - 1, deepcopy(coeff(b, i - 1)))
+      c = setcoeff!(c, i - 1, mutable_copy(coeff(b, i - 1)))
       i += 1
    end
    c = set_length!(c, normalise(c, len))

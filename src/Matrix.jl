@@ -762,7 +762,7 @@ function getindex(A::MatElem, i::Int, cols::AbstractVector{Int})
    _checkbounds(A, i, cols)
    v = Vector{elem_type(base_ring(A))}(undef, length(cols))
    for j in eachindex(cols)
-     v[j] = deepcopy(A[i, cols[j]])
+     v[j] = mutable_copy(A[i, cols[j]])
    end
    return v
 end
@@ -771,7 +771,7 @@ function getindex(A::MatElem, rows::AbstractVector{Int}, j::Int)
    _checkbounds(A, rows, j)
    v = Vector{elem_type(base_ring(A))}(undef, length(rows))
    for i in eachindex(rows)
-     v[i] = deepcopy(A[rows[i], j])
+     v[i] = mutable_copy(A[rows[i], j])
    end
    return v
  end
@@ -787,7 +787,7 @@ function sub(A::MatElem, rows::AbstractVector{Int}, cols::AbstractVector{Int})
    N = similar(A, length(rows), length(cols))
    for i in 1:length(rows)
       for j in 1:length(cols)
-         N[i, j] = deepcopy(A[rows[i], cols[j]])
+         N[i, j] = mutable_copy(A[rows[i], cols[j]])
       end
    end
    return N
@@ -1284,7 +1284,7 @@ function +(x::JuliaRingElement, y::MatElem{T}) where T <: NCRingElement
    for i = 1:nrows(y)
       for j = 1:ncols(y)
          if i != j
-            z[i, j] = deepcopy(y[i, j])
+            z[i, j] = mutable_copy(y[i, j])
          else
             z[i, j] = y[i, j] + R(x)
          end
@@ -1305,7 +1305,7 @@ function +(x::T, y::MatElem{T}) where {T <: NCRingElem}
    for i = 1:nrows(y)
       for j = 1:ncols(y)
          if i != j
-            z[i, j] = deepcopy(y[i, j])
+            z[i, j] = mutable_copy(y[i, j])
          else
             z[i, j] = y[i, j] + x
          end
@@ -1342,7 +1342,7 @@ function -(x::MatElem{T}, y::JuliaRingElement) where T <: NCRingElement
    for i = 1:nrows(x)
       for j = 1:ncols(x)
          if i != j
-            z[i, j] = deepcopy(x[i, j])
+            z[i, j] = mutable_copy(x[i, j])
          else
             z[i, j] = x[i, j] - R(y)
          end
@@ -1382,7 +1382,7 @@ function -(x::MatElem{T}, y::T) where {T <: NCRingElem}
    for i = 1:nrows(x)
       for j = 1:ncols(x)
          if i != j
-            z[i, j] = deepcopy(x[i, j])
+            z[i, j] = mutable_copy(x[i, j])
          else
             z[i, j] = x[i, j] - y
          end
@@ -1567,22 +1567,9 @@ function ^(a::MatElem{T}, b::Int) where T <: NCRingElement
    if b == 0
       return identity_matrix(a)
    elseif b == 1
-      return deepcopy(a)
+      return mutable_copy(a)
    else
-      bit = ~((~UInt(0)) >> 1)
-      while (UInt(bit) & b) == 0
-         bit >>= 1
-      end
-      z = a
-      bit >>= 1
-      while bit != 0
-         z = z*z
-         if (UInt(bit) & b) != 0
-            z *= a
-         end
-         bit >>= 1
-      end
-      return z
+      return internal_power_left_to_right(a, b)
    end
 end
 
@@ -2116,7 +2103,7 @@ end
 #
 ###############################################################################
 
-function lu!(P::Perm, A::MatrixElem{T}) where {T <: FieldElement}
+function lu!(P::Perm, A::MatElem{T}) where {T <: FieldElement}
    m = nrows(A)
    n = ncols(A)
    rank = 0
@@ -2200,7 +2187,7 @@ function lu(A::MatElem{T}, P = SymmetricGroup(nrows(A))) where {T <: FieldElemen
    P.n != m && error("Permutation does not match matrix")
    p = one(P)
    R = base_ring(A)
-   U = deepcopy(A)
+   U = mutable_copy(A)
    L = similar(A, m, m)
    rank = lu!(p, U)
    for i = 1:m
@@ -2223,7 +2210,7 @@ function lu(A::MatElem{T}, P = SymmetricGroup(nrows(A))) where {T <: FieldElemen
    return rank, p, L, U
 end
 
-function fflu!(P::Perm, A::MatrixElem{T}) where {T <: RingElement}
+function fflu!(P::Perm, A::MatElem{T}) where {T <: RingElement}
    if !is_domain_type(T)
       error("Not implemented")
    end
@@ -2281,7 +2268,7 @@ function fflu!(P::Perm, A::MatrixElem{T}) where {T <: RingElement}
    return rank, d2
 end
 
-function fflu!(P::Perm, A::MatrixElem{T}) where {T <: Union{FieldElement, ResElem}}
+function fflu!(P::Perm, A::MatElem{T}) where {T <: Union{FieldElement, ResElem}}
    m = nrows(A)
    n = ncols(A)
    rank = 0
@@ -2372,7 +2359,7 @@ function fflu(A::MatElem{T}, P = SymmetricGroup(nrows(A))) where {T <: RingEleme
    P.n != m && error("Permutation does not match matrix")
    p = one(P)
    R = base_ring(A)
-   U = deepcopy(A)
+   U = mutable_copy(A)
    L = similar(A, m, m)
    rank, d = fflu!(p, U)
    i = 1
@@ -2414,7 +2401,7 @@ end
 #
 ###############################################################################
 
-function rref_rational!(A::MatrixElem{T}) where {T <: RingElement}
+function rref_rational!(A::MatElem{T}) where {T <: RingElement}
    m = nrows(A)
    n = ncols(A)
    R = base_ring(A)
@@ -2472,7 +2459,7 @@ end
 
 
 @doc raw"""
-    rref_rational(A::MatrixElem{T}) where {T <: RingElement}
+    rref_rational(A::MatElem{T}) where {T <: RingElement}
 
 Return the reduced row echelon form of $A$ using fraction-free
 arithmetic.
@@ -2503,13 +2490,13 @@ julia> A/d
 [0   0   1]
 ```
 """
-function rref_rational(A::MatrixElem{T}) where {T <: RingElement}
-   B = deepcopy(A)
+function rref_rational(A::MatElem{T}) where {T <: RingElement}
+   B = mutable_copy(A)
    r, d = rref_rational!(B)
    return r, B, d
 end
 
-function rref!(A::MatrixElem{T}) where {T <: FieldElement}
+function rref!(A::MatElem{T}) where {T <: FieldElement}
    m = nrows(A)::Int
    n = ncols(A)::Int
    R = base_ring(A)
@@ -2570,7 +2557,7 @@ function rref!(A::MatrixElem{T}) where {T <: FieldElement}
 end
 
 @doc raw"""
-    rref(A::MatrixElem{T}) where {T <: FieldElement}
+    rref(A::MatElem{T}) where {T <: FieldElement}
 
 Return the reduced row echelon form of $A$.
 
@@ -2592,15 +2579,15 @@ julia> is_rref(A)
 true
 ```
 """
-function rref(A::MatrixElem{T}) where {T <: FieldElement}
-   B = deepcopy(A)
+function rref(A::MatElem{T}) where {T <: FieldElement}
+   B = mutable_copy(A)
    r = rref!(B)
    return r, B
 end
 
 @doc raw"""
-    is_rref(A::MatrixElem{T}) where {T <: RingElement}
-    is_rref(A::MatrixElem{T}) where {T <: FieldElement}
+    is_rref(A::MatElem{T}) where {T <: RingElement}
+    is_rref(A::MatElem{T}) where {T <: FieldElement}
 
 Return `true` if $A$ is in reduced row echelon form, and `false`
 otherwise.
@@ -2636,7 +2623,7 @@ julia> is_rref(C)
 true
 ```
 """
-function is_rref(A::MatrixElem{T}) where {T <: RingElement}
+function is_rref(A::MatElem{T}) where {T <: RingElement}
    m = nrows(A)
    n = ncols(A)
    c = 1
@@ -2660,7 +2647,7 @@ function is_rref(A::MatrixElem{T}) where {T <: RingElement}
    return true
 end
 
-function is_rref(A::MatrixElem{T}) where {T <: FieldElement}
+function is_rref(A::MatElem{T}) where {T <: FieldElement}
    m = nrows(A)
    n = ncols(A)
    c = 1
@@ -2698,7 +2685,7 @@ end
 # that A is chambered on the right. Otherwise the entries can all be set to
 # the number of columns of A. The entries of L must be monotonic increasing.
 
-function reduce_row!(A::MatrixElem{T}, P::Vector{Int}, L::Vector{Int}, m::Int) where {T <: FieldElement}
+function reduce_row!(A::MatElem{T}, P::Vector{Int}, L::Vector{Int}, m::Int) where {T <: FieldElement}
    R = base_ring(A)
    n = ncols(A)
    t = R()
@@ -2734,7 +2721,7 @@ function reduce_row!(A::MatrixElem{T}, P::Vector{Int}, L::Vector{Int}, m::Int) w
    return 0
 end
 
-function reduce_row!(A::MatrixElem{T}, P::Vector{Int}, L::Vector{Int}, m::Int) where {T <: RingElement}
+function reduce_row!(A::MatElem{T}, P::Vector{Int}, L::Vector{Int}, m::Int) where {T <: RingElement}
    R = base_ring(A)
    n = ncols(A)
    t = R()
@@ -2848,7 +2835,7 @@ end
 function det_fflu(A::MatElem{T}) where {T <: RingElement}
    n = nrows(A)
    n == 0 && return one(base_ring(A))
-   B = deepcopy(A)
+   B = mutable_copy(A)
    P = one(SymmetricGroup(n))
    r, d = fflu!(P, B)
    return r < n ? base_ring(A)() : (parity(P) == 0 ? d : -d)
@@ -3275,13 +3262,13 @@ function pfaffian_bfl(A::MatElem)
    n == 0 && return one(R)
    isodd(n) && return R()
    n == 2 && return A[1, 2]
-   N = deepcopy(A)
+   N = mutable_copy(A)
    for i in 1:2:n
       for j in 1:n
          N[j, i], N[j, i + 1] = N[j, i + 1], -N[j, i]
       end
    end
-   P = deepcopy(N)
+   P = mutable_copy(N)
    half_n = div(n, 2)
    for i in 1:half_n - 1
       P -= inv(R(2i)) * tr(P)
@@ -3308,7 +3295,7 @@ function pfaffian_bfl_bsgs(A::MatElem)
    n == 0 && return one(R)
    isodd(n) && return zero(R)
    n == 2 && return A[1, 2]
-   N = deepcopy(A)
+   N = mutable_copy(A)
    for i in 1:2:n
       for j in 1:n
          N[j, i], N[j, i + 1] = N[j, i + 1], -N[j, i]
@@ -3374,7 +3361,7 @@ function rank(A::MatElem{T}) where {T <: RingElement}
    if n == 0
       return 0
    end
-   B = deepcopy(A)
+   B = mutable_copy(A)
    P = one(SymmetricGroup(n))
    r, d = fflu!(P, B)
    return r
@@ -3385,7 +3372,7 @@ function rank(A::MatElem{T}) where {T <: FieldElement}
    if n == 0
       return 0
    end
-   B = deepcopy(A)
+   B = mutable_copy(A)
    P = one(SymmetricGroup(n))
    return lu!(P, B)
 end
@@ -3424,7 +3411,7 @@ function rank_interpolation(A::MatElem{T}) where {T <: PolyRingElem}
    #A zero row or column has degree -1 but lies in no nonzero minor, so it contributes 0.
    if (min_ == n)
       maxdetdeg = sum(max(0, maximum(degree(A[i, j]) for j in 1:m)) for i in 1:n)
-   else 
+   else
       maxdetdeg = sum(max(0, maximum(degree(A[i, j]) for i in 1:n)) for j in 1:m)
    end
    r = 0
@@ -3440,14 +3427,14 @@ function rank_interpolation(A::MatElem{T}) where {T <: PolyRingElem}
       end
       return r
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
       #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
       #d is the smallest natural number such that order(K)^d >= det_deg+1.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg + 1, )))
       @assert order(K)^d >= maxdetdeg + 1
       #d = clog(order(K), ZZ(maxdetdeg+1))
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, var(Kx)) 
+      Lx, _ = polynomial_ring(L, var(Kx))
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation(B)
@@ -3475,14 +3462,14 @@ function rank_interpolation(A::MatElem{T}) where {T <: MPolyRingElem}
    for i = 1:num_vars
       eval_set[i] = evaluation_points(K, maxdetdeg[i]+1)
       if is_empty(eval_set[i])
-         #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
+         #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
          #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
          #d is the smallest natural number such that order(K)^d >= det_deg+1.
          d = Int(ceil(Base.log(BigInt(order(K)), maximum(maxdetdeg)+1)))
          @assert order(K)^d >= maximum(maxdetdeg) + 1
          #d = clog(order(K), ZZ(maximum(maxdetdeg)+1))
          L, l = ext_of_degree(K, d)
-         Lx, _ = polynomial_ring(L, symbols(Kx)) 
+         Lx, _ = polynomial_ring(L, symbols(Kx))
          #The given matrix M is embedded into the space of matrices over Lx
          B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
          return rank_interpolation(B)
@@ -3551,14 +3538,14 @@ function rank_interpolation_mc(A::MatElem{T}, err::Float64) where {T <: PolyRing
          end
       end
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds. 
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg+1 holds.
       #In this case a field extension L of K such that order(L) >= det_deg+1 is constructed.
       #d is the smallest natural number such that order(K)^d >= det_deg+1.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg*10)))
       #d = clog(order(K), ZZ(maxdetdeg*10))
       @assert order(K)^d >= maxdetdeg*10
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, var(Kx)) 
+      Lx, _ = polynomial_ring(L, var(Kx))
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation_mc(B, err)
@@ -3598,14 +3585,14 @@ function rank_interpolation_mc(A::MatElem{T}, err::Float64) where {T <: MPolyRin
       end
       return r
    else
-      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg*s holds. 
+      #function get_eval_set returns an empty set if and only if K is a finite field and order(K) < det_deg*s holds.
       #In this case a field extension L of K is constructed such that order(L) >= det_deg*s.
       #d is the smallest natural number such that order(K)^d >= det_deg*s.
       d = Int(ceil(Base.log(BigInt(order(K)), maxdetdeg*10)))
       #d = clog(order(K), ZZ(maxdetdeg*10))
       @assert order(K)^d >= maxdetdeg*10
       L, l = ext_of_degree(K, d)
-      Lx, _ = polynomial_ring(L, symbols(Kx)) 
+      Lx, _ = polynomial_ring(L, symbols(Kx))
       #The given matrix M is embedded into the space of matrices over Lx
       B = matrix(Lx, n, m, [map_coefficients(l, A[i, j]; parent = Lx) for i in 1:n, j in 1:m])
       return rank_interpolation_mc(B, err)
@@ -3633,7 +3620,7 @@ end
 function _can_solve_with_solution_fflu(A::MatElem{T}, b::MatElem{T}) where {T <: RingElement}
    base_ring(A) != base_ring(b) && error("Base rings don't match in _can_solve_with_solution_fflu")
    nrows(A) != nrows(b) && error("Dimensions don't match in _can_solve_with_solution_fflu")
-   FFLU = deepcopy(A)
+   FFLU = mutable_copy(A)
    p = one(SymmetricGroup(nrows(A)))
    rank, d = fflu!(p, FFLU)
    flag, y = _solve_fflu_precomp(p, FFLU, b)
@@ -3691,7 +3678,7 @@ function _solve_fflu_precomp(p::Perm, FFLU::MatElem{T}, b::MatElem{T}) where {T 
                   x[j, k] = mul_red!(x[j, k], x[j, k], diag[i], false)
                end
             else
-               x[j, k] = deepcopy(x[j, k])
+               x[j, k] = mutable_copy(x[j, k])
             end
             if i <= c && piv[i] <= c
                s = mul_red!(s, FFLU[j, piv[i]], t, false)
@@ -3715,7 +3702,7 @@ function _solve_fflu_precomp(p::Perm, FFLU::MatElem{T}, b::MatElem{T}) where {T 
             if rnk != 0
                y[i, k] = x[l, k]*diag[rnk]
             else
-               y[i, k] = deepcopy(x[l, k])
+               y[i, k] = mutable_copy(x[l, k])
             end
             for j in (piv[l] + 1):c
                t = mul!(t, y[j, k], FFLU[l, j])
@@ -3759,7 +3746,7 @@ function _can_solve_with_solution_lu(A::MatElem{T}, b::MatElem{T}) where {T <: F
       return iszero(b), zero_matrix(base_ring(A), ncols(A), ncols(b))
    end
 
-   LU = deepcopy(A)
+   LU = mutable_copy(A)
    p = one(SymmetricGroup(nrows(A)))
    rank = lu!(p, LU)
 
@@ -3809,7 +3796,7 @@ function _solve_lu_precomp(p::Perm, LU::MatElem{T}, b::MatElem{T}) where {T <: F
    end
 
    for k in 1:m
-      x[1, k] = deepcopy(x[1, k])
+      x[1, k] = mutable_copy(x[1, k])
       for i in 2:n
          for j in 1:(i - 1)
             # x[i, k] = x[i, k] - LU[i, j] * x[j, k]
@@ -3821,7 +3808,7 @@ function _solve_lu_precomp(p::Perm, LU::MatElem{T}, b::MatElem{T}) where {T <: F
                   x[i, k] = add!(x[i, k], t)
                end
             else
-               x[i, k] = deepcopy(x[i, k])
+               x[i, k] = mutable_copy(x[i, k])
             end
          end
          x[i, k] = reduce!(x[i, k])
@@ -3854,7 +3841,7 @@ function _solve_lu_precomp(p::Perm, LU::MatElem{T}, b::MatElem{T}) where {T <: F
    return y
 end
 
-function _solve_ff(A::MatrixElem{T}, b::MatrixElem{T}) where {T <: FieldElement}
+function _solve_ff(A::MatElem{T}, b::MatElem{T}) where {T <: FieldElement}
    base_ring(A) != base_ring(b) && error("Base rings don't match in solve")
    nrows(A) != nrows(b) && error("Dimensions don't match in solve")
    m = nrows(A)
@@ -3872,7 +3859,7 @@ function _can_solve_with_solution_with_det(A::MatElem{T}, b::MatElem{T}) where {
    # We cannot use _solve_fflu directly, since it forgot about the (parity of
    # the) permutation.
    R = base_ring(A)
-   FFLU = deepcopy(A)
+   FFLU = mutable_copy(A)
    p = one(SymmetricGroup(nrows(A)))
    rank, d = fflu!(p, FFLU)
    pivots = zeros(Int, nrows(A))
@@ -4729,7 +4716,7 @@ function is_nilpotent(A::MatElem{T}) where {T <: RingElement}
   is_zero(tr(A)) || return false
   is_zero(A) && return true
   n = nrows(A)
-  A = deepcopy(A)
+  A = mutable_copy(A)
   i = 1
   while i < n
     i *= 2
@@ -4819,7 +4806,7 @@ true
 """
 function hessenberg(A::MatElem{T}) where {T <: RingElement}
    check_square(A)
-   M = deepcopy(A)
+   M = mutable_copy(A)
    hessenberg!(M)
    return M
 end
@@ -4896,7 +4883,7 @@ function charpoly_hessenberg!(S::Ring, A::MatElem{T}) where {T <: RingElement}
    return P[n + 1]
 end
 
-function charpoly_danilevsky_ff!(S::Ring, A::MatrixElem{T}) where {T <: RingElement}
+function charpoly_danilevsky_ff!(S::Ring, A::MatElem{T}) where {T <: RingElement}
    check_square(A)
    R = base_ring(A)
    base_ring(S) != base_ring(A) && error("Cannot coerce into polynomial ring")
@@ -4946,7 +4933,7 @@ function charpoly_danilevsky_ff!(S::Ring, A::MatrixElem{T}) where {T <: RingElem
       end
       for j = 1:n
          V[j] = -A[n - i + 1, j]
-         W[j] = deepcopy(A[n - i + 1, j])
+         W[j] = mutable_copy(A[n - i + 1, j])
       end
       for j = 1:n - i
          for kk = 1:n - i - 1
@@ -4973,7 +4960,7 @@ function charpoly_danilevsky_ff!(S::Ring, A::MatrixElem{T}) where {T <: RingElem
             A[j, kk] = mul!(A[j, kk], A[j, kk], d)
          end
       end
-      A[n - i + 1, n - i] = deepcopy(h)
+      A[n - i + 1, n - i] = mutable_copy(h)
       for j = 1:n - i - 1
          s = R()
          for kk = 1:n - i
@@ -5014,7 +5001,7 @@ function charpoly_danilevsky_ff!(S::Ring, A::MatrixElem{T}) where {T <: RingElem
    return pol*b
 end
 
-function charpoly_danilevsky!(S::Ring, A::MatrixElem{T}) where {T <: RingElement}
+function charpoly_danilevsky!(S::Ring, A::MatElem{T}) where {T <: RingElement}
    check_square(A)
    R = base_ring(A)
    base_ring(S) != base_ring(A) && error("Cannot coerce into polynomial ring")
@@ -5064,7 +5051,7 @@ function charpoly_danilevsky!(S::Ring, A::MatrixElem{T}) where {T <: RingElement
       h = -inv(h)
       for j = 1:n
          V[j] = A[n - i + 1, j]*h
-         W[j] = deepcopy(A[n - i + 1, j])
+         W[j] = mutable_copy(A[n - i + 1, j])
       end
       h = -h
       for j = 1:n - i
@@ -5266,7 +5253,7 @@ function minpoly(S::PolyRing{T}, A::MatElem{T}, charpoly_only::Bool = false) whe
          r2 = indep ? r2 + 1 : r2
          v = A*v
          for j = 1:n
-            W[r1, j] = deepcopy(v[j, 1])
+            W[r1, j] = mutable_copy(v[j, 1])
          end
          for j = n + 1:n + r1 - 1
             W[r1, j] = zero(R)
@@ -5275,7 +5262,7 @@ function minpoly(S::PolyRing{T}, A::MatElem{T}, charpoly_only::Bool = false) whe
          c1 = reduce_row!(W, P1, L1, r1)
          if indep && r2 <= n && !first_poly
             for j = 1:n
-               B[r2, j] = deepcopy(v[j, 1])
+               B[r2, j] = mutable_copy(v[j, 1])
             end
             c = reduce_row!(B, P2, L2, r2)
             indep = c != 0
@@ -5396,7 +5383,7 @@ function minpoly(S::PolyRing{T}, A::MatElem{T}, charpoly_only::Bool = false) whe
          r2 = indep ? r2 + 1 : r2
          v = A*v
          for j = 1:n
-            W[r1, j] = deepcopy(v[j, 1])
+            W[r1, j] = mutable_copy(v[j, 1])
          end
          for j = n + 1:n + r1 - 1
             W[r1, j] = zero(R)
@@ -5405,7 +5392,7 @@ function minpoly(S::PolyRing{T}, A::MatElem{T}, charpoly_only::Bool = false) whe
          c1 = reduce_row!(W, P1, L1, r1)
          if indep && r2 <= n && !first_poly
             for j = 1:n
-               B[r2, j] = deepcopy(v[j, 1])
+               B[r2, j] = mutable_copy(v[j, 1])
             end
             c = reduce_row!(B, P2, L2, r2)
             indep = c != 0
@@ -5461,20 +5448,20 @@ end
 #
 ###############################################################################
 
-function hnf_cohen(A::MatrixElem{T}) where {T <: RingElement}
+function hnf_cohen(A::MatElem{T}) where {T <: RingElement}
    H, U = hnf_cohen_with_transform(A)
    return H
 end
 
-function hnf_cohen_with_transform(A::MatrixElem{T}) where {T <: RingElement}
-   H = deepcopy(A)
+function hnf_cohen_with_transform(A::MatElem{T}) where {T <: RingElement}
+   H = mutable_copy(A)
    m = nrows(H)
    U = identity_matrix(A, m)
    hnf_cohen!(H, U)
    return H, U
 end
 
-function hnf_cohen!(H::MatrixElem{T}, U::MatrixElem{T}) where {T <: RingElement}
+function hnf_cohen!(H::MatElem{T}, U::MatElem{T}) where {T <: RingElement}
    m = nrows(H)
    n = ncols(H)
    l = min(m, n)
@@ -5491,7 +5478,7 @@ function hnf_cohen!(H::MatrixElem{T}, U::MatrixElem{T}) where {T <: RingElement}
          a = divexact(H[k, i], d)
          b = -divexact(H[j, i], d)
          for c = i:n
-            t = deepcopy(H[j, c])
+            t = mutable_copy(H[j, c])
             t1 = mul_red!(t1, a, H[j, c], false)
             t2 = mul_red!(t2, b, H[k, c], false)
             H[j, c] = t1 + t2
@@ -5502,7 +5489,7 @@ function hnf_cohen!(H::MatrixElem{T}, U::MatrixElem{T}) where {T <: RingElement}
             H[k, c] = reduce!(H[k, c])
          end
          for c = 1:m
-            t = deepcopy(U[j,c])
+            t = mutable_copy(U[j,c])
             t1 = mul_red!(t1, a, U[j, c], false)
             t2 = mul_red!(t2, b, U[k, c], false)
             U[j, c] = t1 + t2
@@ -5548,32 +5535,32 @@ end
 #  Vol. 8, No. 4, pp. 499-507.
 
 @doc raw"""
-    hnf_minors(A::MatrixElem{T}) where {T <: RingElement}
+    hnf_minors(A::MatElem{T}) where {T <: RingElement}
 
 Compute the upper right row Hermite normal form of $A$ using the algorithm of
 Kannan-Bachem. The input must have full column rank.
 """
-function hnf_minors(A::MatrixElem{T}) where {T <: RingElement}
-   H = deepcopy(A)
+function hnf_minors(A::MatElem{T}) where {T <: RingElement}
+   H = mutable_copy(A)
    _hnf_minors!(H, similar(A, 0, 0), Val(false))
    return H
 end
 
 @doc raw"""
-    hnf_minors_with_transform(A::MatrixElem{T}) where {T <: RingElement}
+    hnf_minors_with_transform(A::MatElem{T}) where {T <: RingElement}
 
 Compute the upper right row Hermite normal form $H$ of $A$ and an invertible
 matrix $U$ with $UA = H$ using the algorithm of Kannan-Bachem. The input must
 have full column rank.
 """
-function hnf_minors_with_transform(A::MatrixElem{T}) where {T <: RingElement}
-   H = deepcopy(A)
+function hnf_minors_with_transform(A::MatElem{T}) where {T <: RingElement}
+   H = mutable_copy(A)
    U = similar(A, nrows(A), nrows(A))
    _hnf_minors!(H, U, Val(true))
    return H, U
 end
 
-function _hnf_minors!(H::MatrixElem{T}, U::MatrixElem{T}, ::Val{with_transform} = Val(false)) where {T <: RingElement, with_transform}
+function _hnf_minors!(H::MatElem{T}, U::MatElem{T}, ::Val{with_transform} = Val(false)) where {T <: RingElement, with_transform}
    m = nrows(H)
    n = ncols(H)
 
@@ -5606,7 +5593,7 @@ function _hnf_minors!(H::MatrixElem{T}, U::MatrixElem{T}, ::Val{with_transform} 
       k = k + 1
       if k == 1 && !is_zero_entry(H, k, k)
          for j2 in 1:n
-            H[k, j2] = deepcopy(H[k, j2])
+            H[k, j2] = mutable_copy(H[k, j2])
          end
       end
 
@@ -5621,7 +5608,7 @@ function _hnf_minors!(H::MatrixElem{T}, U::MatrixElem{T}, ::Val{with_transform} 
          # Since we want to mutate the k-th row, first make a copy
          if j == 1
             for j2 in j:n
-               H[k, j2] = deepcopy(H[k, j2])
+               H[k, j2] = mutable_copy(H[k, j2])
             end
          end
 
@@ -5733,7 +5720,7 @@ function _hnf_minors!(H::MatrixElem{T}, U::MatrixElem{T}, ::Val{with_transform} 
       for j in 1:n
          if j == 1
             for j2 in 1:n
-               H[k, j2] = deepcopy(H[k, j2])
+               H[k, j2] = mutable_copy(H[k, j2])
             end
          end
 
@@ -5833,7 +5820,7 @@ function hnf_kb_with_transform(A::MatElem{T}) where {T <: RingElement}
 end
 
 function _hnf_kb(A, ::Val{with_transform} = Val(false)) where {with_transform}
-   H = deepcopy(A)
+   H = mutable_copy(A)
    m = nrows(H)
    if with_transform
       U = identity_matrix(A, m)
@@ -5983,7 +5970,7 @@ function hnf_kb!(H::MatElem{T}, U::MatElem{T}, with_trafo::Bool = false, start_e
             a = divexact(H[p, j], d)
             b = -divexact(H[i, j], d)
             for c = j:n
-               t = deepcopy(H[i, c])
+               t = mutable_copy(H[i, c])
                t1 = mul_red!(t1, a, H[i, c], false)
                t2 = mul_red!(t2, b, H[p, c], false)
                H[i, c] = reduce!(t1 + t2)
@@ -5993,7 +5980,7 @@ function hnf_kb!(H::MatElem{T}, U::MatElem{T}, with_trafo::Bool = false, start_e
             end
             if with_trafo
                for c = 1:m
-                  t = deepcopy(U[i, c])
+                  t = mutable_copy(U[i, c])
                   t1 = mul_red!(t1, a, U[i, c], false)
                   t2 = mul_red!(t2, b, U[p, c], false)
                   U[i, c] = reduce!(t1 + t2)
@@ -6217,7 +6204,7 @@ function snf_kb_with_transform(A::MatElem{T}) where {T <: RingElement}
 end
 
 function _snf_kb(A::MatElem{T}, ::Val{with_transform} = Val(false)) where {T <: RingElement, with_transform}
-   S = deepcopy(A)
+   S = mutable_copy(A)
    m = nrows(S)
    n = ncols(S)
    if with_transform
@@ -6247,7 +6234,7 @@ function kb_clear_row!(S::MatElem{T}, K::MatElem{T}, i::Int, with_trafo::Bool) w
       a = divexact(S[i ,i], d)
       b = -divexact(S[i, j], d)
       for r = i:m
-         t = deepcopy(S[r, j])
+         t = mutable_copy(S[r, j])
          t1 = mul_red!(t1, a, S[r, j], false)
          t2 = mul_red!(t2, b, S[r, i], false)
          S[r, j] = reduce!(t1 + t2)
@@ -6257,7 +6244,7 @@ function kb_clear_row!(S::MatElem{T}, K::MatElem{T}, i::Int, with_trafo::Bool) w
       end
       if with_trafo
          for r = 1:n
-            t = deepcopy(K[r,j])
+            t = mutable_copy(K[r,j])
             t1 = mul_red!(t1, a, K[r, j], false)
             t2 = mul_red!(t2, b, K[r, i], false)
             K[r, j] = reduce!(t1 + t2)
@@ -6303,7 +6290,7 @@ function snf_kb!(S::MatElem{T}, U::MatElem{T}, K::MatElem{T}, with_trafo::Bool =
             q = -divexact(S[j, j], d)
             t1 = mul!(t1, q, v)
             for c = 1:m
-               t = deepcopy(U[i, c])
+               t = mutable_copy(U[i, c])
                U[i, c] += U[j, c]
                t2 = mul_red!(t2, t1, U[j, c], false)
                U[j, c] += t2
@@ -6313,7 +6300,7 @@ function snf_kb!(S::MatElem{T}, U::MatElem{T}, K::MatElem{T}, with_trafo::Bool =
             q1 = -divexact(S[j, j], d)
             q2 = divexact(S[i, i], d)
             for r = 1:n
-               t = deepcopy(K[r, i])
+               t = mutable_copy(K[r, i])
                t1 = mul_red!(t1, K[r, i], u, false)
                t2 = mul_red!(t2, K[r, j], v, false)
                K[r, i] = reduce!(t1 + t2)
@@ -6393,7 +6380,7 @@ end
 ################################################################################
 
 @doc raw"""
-    is_weak_popov(P::MatrixElem{T}, rank::Int) where {T <: PolyRingElem}
+    is_weak_popov(P::MatElem{T}, rank::Int) where {T <: PolyRingElem}
 
 Return `true` if $P$ is in weak Popov form with the given rank, and
 `false` otherwise.
@@ -6417,7 +6404,7 @@ julia> is_weak_popov(P, 3)
 false
 ```
 """
-function is_weak_popov(P::MatrixElem{T}, rank::Int) where {T <: PolyRingElem}
+function is_weak_popov(P::MatElem{T}, rank::Int) where {T <: PolyRingElem}
    zero_rows = 0
    pivots = zeros(ncols(P))
    for r = 1:nrows(P)
@@ -6439,7 +6426,7 @@ function is_weak_popov(P::MatrixElem{T}, rank::Int) where {T <: PolyRingElem}
 end
 
 @doc raw"""
-    is_popov(P::MatrixElem{T}, rank::Int) where {T <: PolyRingElem}
+    is_popov(P::MatElem{T}, rank::Int) where {T <: PolyRingElem}
 
 Return `true` if $P$ is in Popov form with the given rank, and `false`
 otherwise.
@@ -6463,7 +6450,7 @@ julia> is_popov(P, 2)
 true
 ```
 """
-function is_popov(P::MatrixElem{T}, rank::Int) where {T <: PolyRingElem}
+function is_popov(P::MatElem{T}, rank::Int) where {T <: PolyRingElem}
    zero_rows = 0
    for r = 1:nrows(P)
       p = find_pivot_popov(P, r)
@@ -6578,7 +6565,7 @@ function weak_popov_with_transform(A::MatElem{T}) where {T <: PolyRingElem}
 end
 
 function _weak_popov(A::MatElem{T}, ::Val{with_transform} = Val(false)) where {T <: PolyRingElem, with_transform}
-   P = deepcopy(A)
+   P = mutable_copy(A)
    m = nrows(P)
    W = similar(A, 0, 0)
    if with_transform
@@ -6617,8 +6604,8 @@ end
 
 function _extended_weak_popov(A::MatElem{T}, V::MatElem{T}, ::Val{with_transform} = Val(false)) where {T <: PolyRingElem, with_transform}
    @assert nrows(V) == nrows(A) && ncols(V) == 1
-   P = deepcopy(A)
-   W = deepcopy(V)
+   P = mutable_copy(A)
+   W = mutable_copy(V)
    m = nrows(P)
    if with_transform
       U = identity_matrix(A)
@@ -6731,7 +6718,7 @@ Return an array of $r$ row indices such that these rows of $A$ are linearly
 independent, where $r$ is the rank of $A$.
 """
 function rank_profile_popov(A::MatElem{T}) where {T <: PolyRingElem}
-   B = deepcopy(A)
+   B = mutable_copy(A)
    m = nrows(A)
    n = ncols(A)
    U = similar(A, 0, 0)
@@ -6768,7 +6755,7 @@ end
 
 function det_popov(A::MatElem{T}) where {T <: PolyRingElem}
    check_square(A)
-   B = deepcopy(A)
+   B = mutable_copy(A)
    n = ncols(B)
    R = base_ring(B)
    det = one(R)
@@ -6895,7 +6882,7 @@ function popov_with_transform(A::MatElem{T}) where {T <: PolyRingElem}
 end
 
 function _popov(A::MatElem{T}, ::Val{with_transform} = Val(false)) where {T <: PolyRingElem, with_transform}
-   P = deepcopy(A)
+   P = mutable_copy(A)
    m = nrows(P)
    if with_transform
       U = identity_matrix(A, m)
@@ -7030,7 +7017,7 @@ function hnf_via_popov_with_transform(A::MatElem{T}) where {T <: PolyRingElem}
 end
 
 function _hnf_via_popov(A::MatElem{T}, ::Val{with_transform} = Val(false)) where {T <: PolyRingElem, with_transform}
-   H = deepcopy(A)
+   H = mutable_copy(A)
    m = nrows(H)
    if with_transform
       U = identity_matrix(A, m)
@@ -7158,7 +7145,7 @@ end
 ###############################################################################
 
 @doc raw"""
-    similarity!(A::MatrixElem{T}, r::Int, d::T) where {T <: RingElement}
+    similarity!(A::MatElem{T}, r::Int, d::T) where {T <: RingElement}
 
 Apply a similarity transformation to the square matrix $A$ in-place.
 
@@ -7187,7 +7174,7 @@ julia> M = S([R(1) R(2) R(4) R(3); R(2) R(5) R(1) R(0);
 julia> similarity!(M, 1, R(3))
 ```
 """
-function similarity!(A::MatrixElem{T}, r::Int, d::T) where {T <: RingElement}
+function similarity!(A::MatElem{T}, r::Int, d::T) where {T <: RingElement}
    n = nrows(A)
    t = base_ring(A)()
    for i = 1:n
@@ -7246,7 +7233,7 @@ julia> M
 """
 function swap_rows(A::MatElem{T}, i::Int, j::Int) where T <: NCRingElement
    (1 <= i <= nrows(A) && 1 <= j <= nrows(A)) || throw(BoundsError())
-   b = deepcopy(A)
+   b = mutable_copy(A)
    swap_rows!(b, i, j)
    return b
 end
@@ -7294,7 +7281,7 @@ columns.
 """
 function swap_cols(A::MatElem{T}, i::Int, j::Int) where T <: NCRingElement
    (1 <= i <= ncols(A) && 1 <= j <= ncols(A)) || throw(BoundsError())
-   b = deepcopy(A)
+   b = mutable_copy(A)
    swap_cols!(b, i, j)
    return b
 end
@@ -7336,7 +7323,7 @@ end
 Return a new matrix obtained from `A` by reversing the order of its rows.
 """
 function reverse_rows(A::MatElem{T}) where T <: NCRingElement
-   b = deepcopy(A)
+   b = mutable_copy(A)
    return reverse_rows!(b)
 end
 
@@ -7360,7 +7347,7 @@ end
 Return a new matrix obtained from `A` by reversing the order of its columns.
 """
 function reverse_cols(A::MatElem{T}) where T <: NCRingElement
-   b = deepcopy(A)
+   b = mutable_copy(A)
    return reverse_cols!(b)
 end
 
@@ -7371,7 +7358,7 @@ end
 ################################################################################
 
 @doc raw"""
-    add_column!(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
+    add_column!(A::MatElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
 
 Add `s` times the `i`-th column to the `j`-th column of `A` and return the
 modified matrix `A`.
@@ -7404,7 +7391,7 @@ julia> add_column!(M, 2, 3, 1, 1:1)
 [14   5   5]
 ```
 """
-function add_column!(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
+function add_column!(A::MatElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
    v = base_ring(A)(s)
    nc = ncols(A)
    !_checkbounds(nc, i) && error("Column index ($i) must be between 1 and $nc")
@@ -7418,7 +7405,7 @@ function add_column!(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, rows = 1:
 end
 
 @doc raw"""
-    add_column(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
+    add_column(A::MatElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
 
 Return a new matrix obtained from `A` by adding `s` times the `i`-th
 column to the `j`-th column.
@@ -7451,13 +7438,13 @@ julia> add_column(M, 2, 3, 1, 1:1)
 [4   5   5]
 ```
 """
-function add_column(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
-   b = deepcopy(A)
+function add_column(A::MatElem{T}, s::RingElement, i::Int, j::Int, rows = 1:nrows(A)) where T <: RingElement
+   b = mutable_copy(A)
    return add_column!(b, s, i, j, rows)
 end
 
 @doc raw"""
-    add_row!(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
+    add_row!(A::MatElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
 
 Add `s` times the `i`-th row to the `j`-th row of `A` and return the modified
 matrix `A`.
@@ -7466,7 +7453,7 @@ By default, this operation modifies all entries of the `j`-th row.
 An optional final argument restricts the operation to entries in the
 specified columns.
 """
-function add_row!(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
+function add_row!(A::MatElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
    v = base_ring(A)(s)
    nr = nrows(A)
    !_checkbounds(nr, i) && error("Row index ($i) must be between 1 and $nr")
@@ -7480,7 +7467,7 @@ function add_row!(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, cols = 1:nco
 end
 
 @doc raw"""
-    add_row(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
+    add_row(A::MatElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
 
 Return a new matrix obtained from `A` by adding `s` times the `i`-th
 row to the `j`-th row.
@@ -7489,15 +7476,15 @@ By default, this operation changes all entries of the `j`-th row in the returned
 matrix. An optional final argument restricts the operation to entries in the
 specified columns.
 """
-function add_row(A::MatrixElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
-   b = deepcopy(A)
+function add_row(A::MatElem{T}, s::RingElement, i::Int, j::Int, cols = 1:ncols(A)) where T <: RingElement
+   b = mutable_copy(A)
    return add_row!(b, s, i, j, cols)
 end
 
 # Multiply column
 
 @doc raw"""
-    multiply_column!(A::MatrixElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
+    multiply_column!(A::MatElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
 
 Multiply the `i`-th column of `A` by `s` and return the modified matrix `A`.
 
@@ -7505,7 +7492,7 @@ By default, this operation modifies all entries of the `i`-th column.
 An optional final argument restricts the operation to entries in the
 specified rows.
 """
-function multiply_column!(A::MatrixElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
+function multiply_column!(A::MatElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
    c = base_ring(A)(s)
    nc = ncols(A)
    !_checkbounds(nc, i) && error("Column index ($i) must be between 1 and $nc")
@@ -7517,7 +7504,7 @@ function multiply_column!(A::MatrixElem{T}, s::RingElement, i::Int, rows = 1:nro
 end
 
 @doc raw"""
-    multiply_column(A::MatrixElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
+    multiply_column(A::MatElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
 
 Return a new matrix obtained from `A` by multiplying the `i`-th column by `s`.
 
@@ -7525,15 +7512,15 @@ By default, this operation changes all entries of the `i`-th column in the retur
 matrix. An optional final argument restricts the operation to entries in the
 specified rows.
 """
-function multiply_column(A::MatrixElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
-   b = deepcopy(A)
+function multiply_column(A::MatElem{T}, s::RingElement, i::Int, rows = 1:nrows(A)) where T <: RingElement
+   b = mutable_copy(A)
    return multiply_column!(b, s, i, rows)
 end
 
 # Multiply row
 
 @doc raw"""
-    multiply_row!(A::MatrixElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
+    multiply_row!(A::MatElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
 
 Multiply the `i`-th row of `A` by `s` and return the modified matrix `A`.
 
@@ -7541,7 +7528,7 @@ By default, this operation modifies all entries of the `i`-th row.
 An optional final argument restricts the operation to entries in the
 specified columns.
 """
-function multiply_row!(A::MatrixElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
+function multiply_row!(A::MatElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
    c = base_ring(A)(s)
    nr = nrows(A)
    !_checkbounds(nr, i) && error("Row index ($i) must be between 1 and $nr")
@@ -7553,7 +7540,7 @@ function multiply_row!(A::MatrixElem{T}, s::RingElement, i::Int, cols = 1:ncols(
 end
 
 @doc raw"""
-    multiply_row(A::MatrixElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
+    multiply_row(A::MatElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
 
 Return a new matrix obtained from `A` by multiplying the `i`-th row by `s`.
 
@@ -7585,8 +7572,8 @@ julia> multiply_row(M, 2, 3, 2:2)
 [4   10   5]
 ```
 """
-function multiply_row(A::MatrixElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
-   b = deepcopy(A)
+function multiply_row(A::MatElem{T}, s::RingElement, i::Int, cols = 1:ncols(A)) where T <: RingElement
+   b = mutable_copy(A)
    return multiply_row!(b, s, i, cols)
 end
 
@@ -8069,7 +8056,7 @@ function matrix(R::NCRing, A::MatRingElem)
 end
 
 function matrix(A::MatElem{T}) where {T<:NCRingElement}
-   return deepcopy(A)
+   return mutable_copy(A)
 end
 
 function matrix(entries::AbstractMatrix{T}) where {T<:NCRingElement}

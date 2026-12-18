@@ -161,6 +161,7 @@ end
       h = rand(S, 1:10, -10:10)
 
       @test deepcopy(h) == h
+      @test mutable_copy(h) == h
 
       @test S(numerator(h), denominator(h)) == h
    end
@@ -622,6 +623,12 @@ end
 
          @test divexact(f*g, f) == g
       end
+   end
+
+   S, = function_field(P1[1], "y")
+   for check in (true, false)
+      @test_throws DivideError divexact(one(S), zero(S); check)
+      @test_throws DivideError divexact(zero(S), zero(S); check)
    end
 end
 

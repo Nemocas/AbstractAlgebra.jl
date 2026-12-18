@@ -249,7 +249,7 @@ function (Kt::PuiseuxMPolyRing)(c::RingElement)
 end
 
 function (Kt::PuiseuxMPolyRing{T})(ct::PuiseuxMPolyRingElem{T}) where T <: RingElement
-    @req parent(ct) === Kt "parents must be equal" 
+    @req parent(ct) === Kt "parents must be equal"
     return ct
 end
 
@@ -286,6 +286,10 @@ end
 
 function Base.deepcopy_internal(f::PuiseuxMPolyRingElem, dict::IdDict)
     return puiseux_polynomial_ring_elem(parent(f), deepcopy_internal(poly(f), dict), deepcopy_internal(scale(f), dict); skip_normalization=true)
+end
+
+function mutable_copy(f::PuiseuxMPolyRingElem)
+    return puiseux_polynomial_ring_elem(parent(f), mutable_copy(poly(f)), scale(f); skip_normalization=true)
 end
 
 coefficients(f::PuiseuxMPolyRingElem) = coefficients(poly(f))
@@ -503,7 +507,7 @@ end
 # e.g., divexact(a*b, a) should return b
 function divexact(f::PuiseuxMPolyRingElem, g::PuiseuxMPolyRingElem; check::Bool = true)
     check_parent(f, g)
-    @req !iszero(g) "division by zero"
+    iszero(g) && throw(DivideError())
 
     if iszero(f)
         return zero(parent(f))

@@ -98,6 +98,7 @@ import ..AbstractAlgebra: RingElement
 import ..AbstractAlgebra: _add_gens
 import ..AbstractAlgebra: _can_solve_with_solution_fflu
 import ..AbstractAlgebra: _can_solve_with_solution_lu
+import ..AbstractAlgebra: _canonical_num_den
 import ..AbstractAlgebra: _upgrade
 import ..AbstractAlgebra: add!
 import ..AbstractAlgebra: addmul!
@@ -207,7 +208,9 @@ import ..AbstractAlgebra: mul!
 import ..AbstractAlgebra: mul_classical
 import ..AbstractAlgebra: mul_karatsuba
 import ..AbstractAlgebra: mullow
+import ..AbstractAlgebra: mutable_copy
 import ..AbstractAlgebra: neg!
+import ..AbstractAlgebra: normalise
 import ..AbstractAlgebra: number_of_columns
 import ..AbstractAlgebra: number_of_generators
 import ..AbstractAlgebra: number_of_rows

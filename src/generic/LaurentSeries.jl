@@ -350,6 +350,11 @@ function deepcopy_internal(a::LaurentSeriesElem{T}, dict::IdDict) where {T <: Ri
    return parent(a)(coeffs, pol_length(a), precision(a), valuation(a), scale(a))
 end
 
+function mutable_copy(a::LaurentSeriesElem{T}) where {T <: RingElement}
+   coeffs = T[mutable_copy(polcoeff(a, i - 1)) for i in 1:pol_length(a)]
+   return parent(a)(coeffs, pol_length(a), precision(a), valuation(a), scale(a))
+end
+
 function renormalize!(z::LaurentSeriesElem)
    i = 0
    zlen = pol_length(z)
@@ -581,7 +586,7 @@ end
 
 function map_coefficients(g::T, p::LaurentSeriesElem{<:RingElement};
                     cached::Bool = true,
-		    parent::Ring = _make_parent(g, p, cached)) where {T}
+                    parent::Ring = _make_parent(g, p, cached)) where {T}
    return _map(g, p, parent)
 end
 
@@ -678,12 +683,12 @@ function +(a::LaurentSeriesElem{T}, b::LaurentSeriesElem{T}) where {T <: RingEle
             pb += sb
             k += 1
          else
-            z = setcoeff!(z, i, deepcopy(polcoeff(a, j)))
+            z = setcoeff!(z, i, mutable_copy(polcoeff(a, j)))
          end
          j += 1
          pa += sa
       elseif pi == pb && pi < minb
-         z = setcoeff!(z, i, deepcopy(polcoeff(b, k)))
+         z = setcoeff!(z, i, mutable_copy(polcoeff(b, k)))
          k += 1
          pb += sb
       else
@@ -734,7 +739,7 @@ function -(a::LaurentSeriesElem{T}, b::LaurentSeriesElem{T}) where {T <: RingEle
             pb += sb
             k += 1
          else
-            z = setcoeff!(z, i, deepcopy(polcoeff(a, j)))
+            z = setcoeff!(z, i, mutable_copy(polcoeff(a, j)))
          end
          j += 1
          pa += sa
@@ -866,7 +871,7 @@ Return the Laurent series $x$ shifted left by $n$ terms, i.e. multiplied by
 $t^n$, where $t$ is the variable of the ring.
 """
 function shift_left(x::LaurentSeriesElem{T}, n::Int) where {T <: RingElement}
-   z = deepcopy(x)
+   z = mutable_copy(x)
    z = set_precision!(z, precision(x) + n)
    z = set_valuation!(z, valuation(x) + n)
    return z
@@ -879,7 +884,7 @@ Return the Laurent series $x$ shifted right by $n$ terms, i.e. divided by
 $t^n$, where $t$ is the variable of the ring.
 """
 function shift_right(x::LaurentSeriesElem{T}, n::Int) where {T <: RingElement}
-   z = deepcopy(x)
+   z = mutable_copy(x)
    z = set_precision!(z, precision(x) - n)
    z = set_valuation!(z, valuation(x) - n)
    return z
@@ -971,11 +976,11 @@ end
 ###############################################################################
 
 function inflate(a::LaurentSeriesElem{T}, b::Int) where {T <: RingElement}
-    return parent(a)(deepcopy(a.coeffs), pol_length(a), b*a.prec, b*a.val, b*a.scale)
+    return parent(a)(mutable_copy(a.coeffs), pol_length(a), b*a.prec, b*a.val, b*a.scale)
 end
 
 function deflate(a::LaurentSeriesElem{T}, b::Int) where {T <: RingElement}
-    return parent(a)(deepcopy(a.coeffs), pol_length(a), div(a.prec, b), div(a.val, b), div(a.scale, b))
+    return parent(a)(mutable_copy(a.coeffs), pol_length(a), div(a.prec, b), div(a.val, b), div(a.scale, b))
 end
 
 ###############################################################################
@@ -1006,7 +1011,7 @@ function ^(a::LaurentSeriesElem{T}, b::Int) where {T <: RingElement}
       fit!(z, 1)
       z = set_precision!(z, b + precision(a) - 1)
       z = set_valuation!(z, b)
-      z = setcoeff!(z, 0, deepcopy(polcoeff(a, 0)))
+      z = setcoeff!(z, 0, mutable_copy(polcoeff(a, 0)))
       z = set_scale!(z, 1)
       z = set_length!(z, 1)
       return z
@@ -1018,32 +1023,22 @@ function ^(a::LaurentSeriesElem{T}, b::Int) where {T <: RingElement}
       z = set_scale!(z, 1)
       return z
    elseif b == 1
-      return deepcopy(a)
+      return mutable_copy(a)
    elseif b == -1
       return inv(a)
    end
 
    if b < 0
+      # -typemin(Int) overflows, but typemin(Int) is even
+      b == typemin(Int) && return (a*a)^div(b, 2)
       a = inv(a)
       b = -b
    end
 
-   bit = ~((~UInt(0)) >> 1)
-   while (UInt(bit) & b) == 0
-      bit >>= 1
-   end
    val = valuation(a)
    a = shift_right(a, val)
    prec = precision(a)
-   z = a
-   bit >>= 1
-   while bit !=0
-      z = mullow(z, z, prec)
-      if (UInt(bit) & b) != 0
-         z = mullow(z, a, prec)
-      end
-      bit >>= 1
-   end
+   z = AbstractAlgebra.internal_power_left_to_right(a, b, (x, y) -> mullow(x, y, prec))
    z = set_valuation!(z, b*val)
    z = set_precision!(z, b*val + prec)
    if pol_length(z) <= 1
@@ -1191,7 +1186,7 @@ function divexact(x::LaurentSeriesElem{T},
       x = shift_right(x, v2)
       y = shift_right(y, v2)
    else
-      x = deepcopy(x)
+      x = mutable_copy(x)
    end
    res = parent(x)()
    y = truncate(y, precision(x) - valuation(x))
@@ -1343,6 +1338,15 @@ end
 function sqrt_classical(a::LaurentSeriesElem; check::Bool=true)
    S = parent(a)
    R = base_ring(a)
+   if iszero(a)
+      # O(x^n) is the square of O(x^m) for all m >= n/2
+      prec = cld(precision(a), 2)
+      asqrt = S()
+      asqrt = set_precision!(asqrt, prec)
+      asqrt = set_valuation!(asqrt, prec)
+      asqrt = set_scale!(asqrt, 1)
+      return true, asqrt
+   end
    !is_domain_type(elem_type(R)) && error("Sqrt not implemented over non-integral domains")
    if characteristic(R) == 2
       return sqrt_classical_char2(a, check=check)
@@ -1354,12 +1358,6 @@ function sqrt_classical(a::LaurentSeriesElem; check::Bool=true)
    aval2 = div(aval, 2)
    prec = precision(a) - aval
    asqrt = parent(a)()
-   if prec <= 0
-      asqrt = set_precision!(asqrt, aval2)
-      asqrt = set_valuation!(asqrt, aval2)
-      asqrt = set_scale!(asqrt, 1)
-      return true, asqrt
-   end
    s = scale(a)
    zlen = div(prec + s - 1, s)
    fit!(asqrt, zlen)
@@ -1548,7 +1546,7 @@ function Base.exp(a::LaurentSeriesElem{T}) where T <: FieldElement
    R = base_ring(a)
    c = one(R)
    if valuation(a) == 0
-      a = deepcopy(a)
+      a = mutable_copy(a)
       c = exp(coeff(a, 0))
       a = setcoeff!(a, 0, R())
    end
@@ -1643,8 +1641,8 @@ function mul!(c::LaurentSeriesElem{T}, a::LaurentSeriesElem{T}, b::LaurentSeries
    db = div(sb, sz)
    a2 = downscale(a, da)
    b2 = downscale(b, db)
-   a = a === c && a2 === a ? deepcopy(a2) : a2
-   b = b === c && b2 === b ? deepcopy(b2) : b2
+   a = a === c && a2 === a ? mutable_copy(a2) : a2
+   b = b === c && b2 === b ? mutable_copy(b2) : b2
    lena = pol_length(a)
    lenb = pol_length(b)
    lenc = min(lena + lenb - 1, div(prec + sz - 1, sz))
@@ -1679,7 +1677,7 @@ end
 
 function add!(c::LaurentSeriesElem{T}, a::LaurentSeriesElem{T}) where {T <: RingElement}
    # TODO: write a version which doesn't make a copy
-   b = deepcopy(c)
+   b = mutable_copy(c)
    return add!(c, b, a)
 end
 
@@ -1726,12 +1724,12 @@ function add!(c::LaurentSeriesElem{T}, a::LaurentSeriesElem{T}, b::LaurentSeries
             pb += sb
             k += 1
          else
-            c.coeffs[i + 1] = deepcopy(polcoeff(a, j))
+            c.coeffs[i + 1] = mutable_copy(polcoeff(a, j))
          end
          j += 1
          pa += sa
       elseif pi == pb && pi < minb
-         c.coeffs[i + 1] = deepcopy(polcoeff(b, k))
+         c.coeffs[i + 1] = mutable_copy(polcoeff(b, k))
          k += 1
          pb += sb
       else

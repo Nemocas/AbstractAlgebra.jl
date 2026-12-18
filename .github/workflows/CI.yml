@@ -26,18 +26,17 @@ jobs:
       fail-fast: false
       matrix:
         julia-version:
-          - '1.10'
-          - '1.11'
-          - '1.12'
-          - '1.13-nightly'
+          - 'min'
+          - '1'
+          - 'pre'
           - 'nightly'
         os:
           - ubuntu-latest
         include:
           # Add a few windows and macOS jobs (not too many, the number we can run in parallel is limited)
-          - julia-version: '1.10'
+          - julia-version: 'min'
             os: macOS-latest
-          - julia-version: '1.10'
+          - julia-version: 'min'
             os: windows-latest
 
     steps:
@@ -59,7 +58,7 @@ jobs:
         with:
           depwarn: error
       - name: "Run doctests"
-        if: ${{ matrix.julia-version == '1.10' }}
+        if: ${{ matrix.julia-version == 'min' }}
         run: |
           julia --project=docs --color=yes --code-coverage -e '
             using Pkg
@@ -90,6 +89,16 @@ jobs:
           version: '1.10'
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
+      - name: Prepare building docs
+        run: |
+          julia --color=yes --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd()))'
+          julia --color=yes --project=docs/ -e 'using Pkg; Pkg.instantiate()'
+      - name: Build docs (HTML)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
+        run: |
+          julia --color=yes --project=docs/ docs/make.jl --nodoctests
       - name: Install TeX
         run: |
               sudo apt-get update
@@ -105,14 +114,7 @@ jobs:
               fontconfig \
               fonts-dejavu-core \
               fonts-dejavu-extra
-      - name: Prepare building docs
-        run: |
-          julia --color=yes --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd()))'
-          julia --color=yes --project=docs/ -e 'using Pkg; Pkg.instantiate()'
-      - name: Build docs
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
+      - name: Build docs (PDF)
         run: |
           julia --color=yes --project=docs/ docs/make.jl --pdf --nodoctests
       - name: Upload PDF

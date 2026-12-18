@@ -58,7 +58,7 @@ is_known(::typeof(characteristic), R::PolyRing) = is_known(characteristic, coeff
 is_finite(R::PolyRing) = is_trivial(R)
 is_known(::typeof(is_finite), R::PolyRing) = is_known(is_trivial, R)
 
-Base.copy(a::PolyRingElem) = deepcopy(a)
+Base.copy(a::PolyRingElem) = mutable_copy(a)
 
 ###############################################################################
 #
@@ -94,6 +94,15 @@ than the length, even for constant polynomials.
 """
 degree(a::PolynomialElem) = length(a) - 1
 
+# Length of the first `n` coefficients of `a` once leading zeros are dropped.
+# Generic code builds polynomials with `setcoeff!`, which need not normalise,
+# and then calls `set_length!(a, _normalised_length(a, n))`.
+function _normalised_length(a::PolynomialElem, n::Int)
+   while n > 0 && iszero(coeff(a, n - 1))
+      n -= 1
+   end
+   return n
+end
 
 @doc raw"""
     is_constant(a::PolynomialElem)
@@ -577,14 +586,14 @@ function +(a::PolyRingElem{T}, b::PolyRingElem{T}) where T <: RingElement
       i += 1
    end
    while i <= lena
-      z = setcoeff!(z, i - 1, deepcopy(coeff(a, i - 1)))
+      z = setcoeff!(z, i - 1, mutable_copy(coeff(a, i - 1)))
       i += 1
    end
    while i <= lenb
-      z = setcoeff!(z, i - 1, deepcopy(coeff(b, i - 1)))
+      z = setcoeff!(z, i - 1, mutable_copy(coeff(b, i - 1)))
       i += 1
    end
-   z = set_length!(z, normalise(z, i - 1))
+   z = set_length!(z, _normalised_length(z, i - 1))
    return z
 end
 
@@ -601,14 +610,14 @@ function -(a::PolyRingElem{T}, b::PolyRingElem{T}) where T <: RingElement
       i += 1
    end
    while i <= lena
-      z = setcoeff!(z, i - 1, deepcopy(coeff(a, i - 1)))
+      z = setcoeff!(z, i - 1, mutable_copy(coeff(a, i - 1)))
       i += 1
    end
    while i <= lenb
       z = setcoeff!(z, i - 1, -coeff(b, i - 1))
       i += 1
    end
-   z = set_length!(z, normalise(z, i - 1))
+   z = set_length!(z, _normalised_length(z, i - 1))
    return z
 end
 
@@ -664,7 +673,7 @@ function mul_karatsuba(a::PolyRingElem{T}, b::PolyRingElem{T}) where T <: RingEl
       setcoeff!(r, i + m - 1, u)
    end
    # necessary for finite characteristic
-   r = set_length!(r, normalise(r, length(r)))
+   r = set_length!(r, _normalised_length(r, length(r)))
    return r
 end
 
@@ -736,7 +745,7 @@ function mul_ks(a::PolyRingElem{T}, b::PolyRingElem{T}) where {T <: PolyRingElem
       end
       setcoeff!(r, i - 1, u)
    end
-   r = set_length!(r, normalise(r, lenr))
+   r = set_length!(r, _normalised_length(r, lenr))
    return r
 end
 
@@ -766,7 +775,7 @@ function mul_classical(a::PolyRingElem{T}, b::PolyRingElem{T}) where T <: RingEl
       d[i] = reduce!(d[i])
    end
    z = parent(a)(d)
-   z = set_length!(z, normalise(z, lenz))
+   z = set_length!(z, _normalised_length(z, lenz))
    return z
 end
 
@@ -797,7 +806,7 @@ function *(a::T, b::PolyRingElem{T}) where {T <: RingElem}
    for i = 1:len
       z = setcoeff!(z, i - 1, a*coeff(b, i - 1))
    end
-   z = set_length!(z, normalise(z, len))
+   z = set_length!(z, _normalised_length(z, len))
    return z
 end
 
@@ -808,7 +817,7 @@ function *(a::JuliaRingElement, b::PolynomialElem)
    for i = 1:len
       z = setcoeff!(z, i - 1, a*coeff(b, i - 1))
    end
-   z = set_length!(z, normalise(z, len))
+   z = set_length!(z, _normalised_length(z, len))
    return z
 end
 
@@ -860,9 +869,9 @@ function ^(a::PolyRingElem{T}, b::Int) where T <: RingElement
    if is_gen(a)
       z = R()
       fit!(z, b + 1)
-      z = setcoeff!(z, b, deepcopy(coeff(a, 1)))
+      z = setcoeff!(z, b, mutable_copy(coeff(a, 1)))
       for i = 1:b
-         z = setcoeff!(z, i - 1, deepcopy(coeff(a, 0)))
+         z = setcoeff!(z, i - 1, mutable_copy(coeff(a, 0)))
       end
       z = set_length!(z, b + 1)
       return z
@@ -873,7 +882,7 @@ function ^(a::PolyRingElem{T}, b::Int) where T <: RingElement
    elseif length(a) == 1
       return R(coeff(a, 0)^b)
    elseif b == 1
-      return deepcopy(a)
+      return mutable_copy(a)
    else
       if T <: FieldElement && characteristic(base_ring(R)) == 0
          zn = 0
@@ -885,20 +894,7 @@ function ^(a::PolyRingElem{T}, b::Int) where T <: RingElement
              return shift_left(pow_multinomial(f, b), zn*b)
          end
       end
-      bit = ~((~UInt(0)) >> 1)
-      while (UInt(bit) & b) == 0
-         bit >>= 1
-      end
-      z = a
-      bit >>= 1
-      while bit != 0
-         z = z*z
-         if (UInt(bit) & b) != 0
-            z *= a
-         end
-         bit >>= 1
-      end
-      return z
+      return internal_power_left_to_right(a, b)
    end
 end
 
@@ -1064,7 +1060,7 @@ function truncate(a::PolynomialElem, n::Int)
    for i = 1:lenz
       z = setcoeff!(z, i - 1, coeff(a, i - 1))
    end
-   z = set_length!(z, normalise(z, lenz))
+   z = set_length!(z, _normalised_length(z, lenz))
    return z
 end
 
@@ -1181,7 +1177,7 @@ function divhigh(a::PolyRingElem{T}, b::PolyRingElem{T}, n0::Int) where T <: Rin
     r = parent(a)()
     n = degree(a) - degree(b) - n0
     fit!(r, degree(a) - degree(b) + 1)
-    a = deepcopy(a)
+    a = mutable_copy(a)
     da = degree(a)
     R = base_ring(a)
     t = R()
@@ -1206,7 +1202,7 @@ function divhigh(a::PolyRingElem{T}, b::PolyRingElem{T}, n0::Int) where T <: Rin
     if iszero(r)
         return r
     end
-    r = set_length!(r, normalise(r, length(r)))
+    r = set_length!(r, _normalised_length(r, length(r)))
     # negate r to compensate for negation above
     return -r
 end
@@ -1224,7 +1220,7 @@ function reverse!(z::PolynomialElem, x::PolynomialElem, len::Int)
     z = setcoeff!(z, i-1, coeff(x, len-i))
     z = setcoeff!(z, len-i, c)
   end
-  set_length!(z, normalise(z, len))
+  set_length!(z, _normalised_length(z, len))
   return z
 end
 
@@ -1375,7 +1371,7 @@ function shift_left!(z::PolynomialElem{T}, x::PolynomialElem{T}, n::Int) where {
   len = length(x) + n
   fit!(z, len)
   for i in (length(x) - 1):-1:0
-    z = setcoeff!(z, i + n, deepcopy(coeff(x, i)))
+    z = setcoeff!(z, i + n, mutable_copy(coeff(x, i)))
   end
   for i in 0:(n - 1)
     z = setcoeff!(z, i, zero(coefficient_ring(z)))
@@ -1437,7 +1433,7 @@ function shift_right!(z::PolynomialElem{T}, x::PolynomialElem{T}, n::Int) where 
   len = max(0, length(x) - n)
   fit!(z, len)
   for i in 0:(len - 1)
-    z = setcoeff!(z, i, deepcopy(coeff(x, i + n)))
+    z = setcoeff!(z, i, mutable_copy(coeff(x, i + n)))
   end
   set_length!(z, len)
   return z
@@ -1566,22 +1562,12 @@ function powermod(a::PolyRingElem{T}, b::Int, d::PolyRingElem{T}) where T <: Rin
       z = parent(a)(coeff(a, 0)^b)
    else
       if b < 0
+         # -typemin(Int) overflows, but typemin(Int) is even
+         b == typemin(Int) && return powermod(mulmod(a, a, d), div(b, 2), d)
          a = invmod(a, d)
          b = -b
       end
-      bit = ~((~UInt(0)) >> 1)
-      while (UInt(bit) & b) == 0
-         bit >>= 1
-      end
-      z = a
-      bit >>= 1
-      while bit !=0
-         z = mulmod(z, z, d)
-         if (UInt(bit) & b) != 0
-            z = mulmod(z, a, d)
-         end
-         bit >>= 1
-      end
+      z = isone(b) ? a : internal_power_left_to_right(a, b, (x, y) -> mulmod(x, y, d))
    end
    if length(z) >= length(d)
       z = mod(z, d)
@@ -1623,7 +1609,7 @@ function divexact(f::PolyRingElem{T}, g::PolyRingElem{T}; check::Bool=true) wher
       q1 = d[lenf - leng + 1] = divexact(coeff(f, lenf - 1), coeff(g, leng - 1); check=check)
       f = f - shift_left(q1*g, lenf - leng)
       if length(f) == lenf # inexact case
-         f = set_length!(f, normalise(f, lenf - 1))
+         f = set_length!(f, _normalised_length(f, lenf - 1))
       end
    end
    if check
@@ -1674,7 +1660,7 @@ function mod(f::PolyRingElem{T}, g::PolyRingElem{T}) where T <: RingElement
       throw(DivideError())
    end
    if length(f) >= length(g)
-      f = deepcopy(f)
+      f = mutable_copy(f)
       b = leading_coefficient(g)
       if !is_one(b)
         g = inv(b)*g
@@ -1688,7 +1674,7 @@ function mod(f::PolyRingElem{T}, g::PolyRingElem{T}) where T <: RingElement
             u = add!(u, c)
             f = setcoeff!(f, i + length(f) - length(g) - 1, u)
          end
-         f = set_length!(f, normalise(f, length(f) - 1))
+         f = set_length!(f, _normalised_length(f, length(f) - 1))
       end
    end
    return f
@@ -1706,7 +1692,7 @@ function Base.divrem(f::PolyRingElem{T}, g::PolyRingElem{T}) where T <: RingElem
    if length(f) < length(g)
       return zero(parent(f)), f
    end
-   f = deepcopy(f)
+   f = mutable_copy(f)
    binv = inv(leading_coefficient(g))
    g = divexact(g, leading_coefficient(g))
    qlen = length(f) - length(g) + 1
@@ -1723,7 +1709,7 @@ function Base.divrem(f::PolyRingElem{T}, g::PolyRingElem{T}) where T <: RingElem
          u = add!(u, c)
          f = setcoeff!(f, i + length(f) - length(g) - 1, u)
       end
-      f = set_length!(f, normalise(f, length(f) - 1))
+      f = set_length!(f, _normalised_length(f, length(f) - 1))
    end
    return q, f
 end
@@ -1896,7 +1882,7 @@ function divides(f::PolyRingElem{T}, g::PolyRingElem{T}) where T <: RingElement
   if length(f) < length(g)
      return false, parent(f)()
   end
-  f = deepcopy(f)
+  f = mutable_copy(f)
   g_lead = leading_coefficient(g)
   qlen = length(f) - length(g) + 1
   q = parent(f)()
@@ -1916,7 +1902,7 @@ function divides(f::PolyRingElem{T}, g::PolyRingElem{T}) where T <: RingElement
         u = add!(u, c)
         f = setcoeff!(f, i + length(f) - length(g) - 1, u)
      end
-     f = set_length!(f, normalise(f, length(f)))
+     f = set_length!(f, _normalised_length(f, length(f)))
   end
   return iszero(f), q
 end
@@ -2619,7 +2605,7 @@ function derivative(a::PolynomialElem)
    for i = 1:len - 1
       z = setcoeff!(z, i - 1, i*coeff(a, i))
    end
-   z = set_length!(z, normalise(z, len - 1))
+   z = set_length!(z, _normalised_length(z, len - 1))
    return z
 end
 
@@ -2657,11 +2643,7 @@ function integral(x::PolyRingElem{T}) where {T <: Union{ResElem, FieldElement}}
    for i = 1:len
       p = setcoeff!(p, i, divexact(coeff(x, i - 1), base_ring(x)(i)))
    end
-   len += 1
-   while len > 0 && iszero(coeff(p, len - 1)) # FIXME: cannot use normalise here
-      len -= 1
-   end
-   p = set_length!(p, len)
+   p = set_length!(p, _normalised_length(p, len + 1))
    return p
 end
 
@@ -2707,7 +2689,7 @@ function subresultant_ducos(A::PolyRingElem{T}, Sd1::PolyRingElem{T}, Se0::PolyR
    for j = 0:e1 - 2
       setcoeff!(D, j, se*coeff(A, j))
    end
-   D = set_length!(D, normalise(D, e1 - 1))
+   D = set_length!(D, _normalised_length(D, e1 - 1))
    Hj = parent(A)()
    fit!(Hj, e1)
    setcoeff!(Hj, e1 - 1, se)
@@ -3421,7 +3403,7 @@ julia> S, y = polynomial_ring(R, :y)
 julia> f = 3x*y^2 + (x + 1)*y + 3
 3*x*y^2 + (x + 1)*y + 3
 
-julia> g = deepcopy(f)
+julia> g = mutable_copy(f)
 3*x*y^2 + (x + 1)*y + 3
 
 julia> roots = [R(1), R(2), R(3)]
@@ -3549,7 +3531,7 @@ function interpolate(S::PolyRing, x::Vector{T}, y::Vector{T}) where T <: RingEle
    parent(y[1]) != R && error("Polynomial ring does not match inputs")
    P = Vector{T}(undef, n)
    for i = 1:n
-      P[i] = deepcopy(y[i])
+      P[i] = mutable_copy(y[i])
    end
    for i = 2:n
       t = P[i - 1]
@@ -3577,7 +3559,7 @@ function interpolate(S::PolyRing, x::Vector{T}, y::Vector{T}) where {T <: ResEle
    parent(y[1]) != R && error("Polynomial ring does not match inputs")
    P = Vector{T}(undef, n)
    for i = 1:n
-      P[i] = deepcopy(y[i])
+      P[i] = mutable_copy(y[i])
    end
    for i = 2:n
       t = P[i - 1]

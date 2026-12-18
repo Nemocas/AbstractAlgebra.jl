@@ -31,7 +31,7 @@ The type of the corresponding polynomial ring can be found via [`poly_ring_type`
 
 For multivariate polynomials see [`mpoly_ring_type`](@ref).
 
-# Implementation 
+# Implementation
 
 This function is already defined for generic univariate polynomials (namely `Generic.NCPoly{T}` or `Generic.Poly{T}`),
 so _needs to be defined only for_ special polynomial rings, _e.g._ those defined by
@@ -184,14 +184,14 @@ function +(a::NCPolyRingElem{T}, b::NCPolyRingElem{T}) where T <: NCRingElem
       i += 1
    end
    while i <= lena
-      z = setcoeff!(z, i - 1, deepcopy(coeff(a, i - 1)))
+      z = setcoeff!(z, i - 1, mutable_copy(coeff(a, i - 1)))
       i += 1
    end
    while i <= lenb
-      z = setcoeff!(z, i - 1, deepcopy(coeff(b, i - 1)))
+      z = setcoeff!(z, i - 1, mutable_copy(coeff(b, i - 1)))
       i += 1
    end
-   z = set_length!(z, normalise(z, i - 1))
+   z = set_length!(z, _normalised_length(z, i - 1))
    return z
 end
 
@@ -208,14 +208,14 @@ function -(a::NCPolyRingElem{T}, b::NCPolyRingElem{T}) where T <: NCRingElem
       i += 1
    end
    while i <= lena
-      z = setcoeff!(z, i - 1, deepcopy(coeff(a, i - 1)))
+      z = setcoeff!(z, i - 1, mutable_copy(coeff(a, i - 1)))
       i += 1
    end
    while i <= lenb
       z = setcoeff!(z, i - 1, -coeff(b, i - 1))
       i += 1
    end
-   z = set_length!(z, normalise(z, i - 1))
+   z = set_length!(z, _normalised_length(z, i - 1))
    return z
 end
 
@@ -241,7 +241,7 @@ function *(a::NCPolyRingElem{T}, b::NCPolyRingElem{T}) where T <: NCRingElem
       end
    end
    z = parent(a)(d)
-   z = set_length!(z, normalise(z, lenz))
+   z = set_length!(z, _normalised_length(z, lenz))
    return z
 end
 
@@ -258,7 +258,7 @@ function *(a::T, b::NCPolyRingElem{T}) where T <: NCRingElem
    for i = 1:len
       z = setcoeff!(z, i - 1, a*coeff(b, i - 1))
    end
-   z = set_length!(z, normalise(z, len))
+   z = set_length!(z, _normalised_length(z, len))
    return z
 end
 
@@ -269,15 +269,15 @@ function *(a::NCPolyRingElem{T}, b::T) where T <: NCRingElem
    for i = 1:len
       z = setcoeff!(z, i - 1, coeff(a, i - 1)*b)
    end
-   z = set_length!(z, normalise(z, len))
+   z = set_length!(z, _normalised_length(z, len))
    return z
 end
 
 function +(a::T, b::NCPolyRingElem{T}) where {T <: NCRingElem}
-   z = deepcopy(b)
+   z = mutable_copy(b)
    len = length(z)
    z = setcoeff!(z, 0, a + coeff(b, 0))
-   z = set_length!(z, normalise(z, len))
+   z = set_length!(z, _normalised_length(z, len))
    return z
 end
 
@@ -309,9 +309,9 @@ function ^(a::NCPolyRingElem{T}, b::Int) where T <: NCRingElem
    if is_gen(a)
       z = R()
       fit!(z, b + 1)
-      z = setcoeff!(z, b, deepcopy(coeff(a, 1)))
+      z = setcoeff!(z, b, mutable_copy(coeff(a, 1)))
       for i = 1:b
-         z = setcoeff!(z, i - 1, deepcopy(coeff(a, 0)))
+         z = setcoeff!(z, i - 1, mutable_copy(coeff(a, 0)))
       end
       z = set_length!(z, b + 1)
       return z
@@ -322,22 +322,9 @@ function ^(a::NCPolyRingElem{T}, b::Int) where T <: NCRingElem
    elseif length(a) == 1
       return R(coeff(a, 0)^b)
    elseif b == 1
-      return deepcopy(a)
+      return mutable_copy(a)
    else
-      bit = ~((~UInt(0)) >> 1)
-      while (UInt(bit) & b) == 0
-         bit >>= 1
-      end
-      z = a
-      bit >>= 1
-      while bit != 0
-         z = z*z
-         if (UInt(bit) & b) != 0
-            z *= a
-         end
-         bit >>= 1
-      end
-      return z
+      return internal_power_left_to_right(a, b)
    end
 end
 
@@ -479,7 +466,7 @@ function mullow(a::NCPolyRingElem{T}, b::NCPolyRingElem{T}, n::Int) where T <: N
       end
    end
    z = parent(a)(d)
-   z = set_length!(z, normalise(z, lenz))
+   z = set_length!(z, _normalised_length(z, lenz))
    return z
 end
 
@@ -513,7 +500,7 @@ function divexact_right(f::NCPolyRingElem{T}, g::NCPolyRingElem{T}; check::Bool=
       q1 = d[lenf - leng + 1] = divexact_right(coeff(f, lenf - 1), coeff(g, leng - 1); check=check)
       f = f - shift_left(q1*g, lenf - leng)
       if length(f) == lenf # inexact case
-         f = set_length!(f, normalise(f, lenf - 1))
+         f = set_length!(f, _normalised_length(f, lenf - 1))
       end
    end
    check && length(f) != 0 && error("Not an exact division")
@@ -546,7 +533,7 @@ function divexact_left(f::NCPolyRingElem{T}, g::NCPolyRingElem{T}; check::Bool=t
       q1 = d[lenf - leng + 1] = divexact_left(coeff(f, lenf - 1), coeff(g, leng - 1); check=check)
       f = f - shift_left(g*q1, lenf - leng)
       if length(f) == lenf # inexact case
-         f = set_length!(f, normalise(f, lenf - 1))
+         f = set_length!(f, _normalised_length(f, lenf - 1))
       end
    end
    check && length(f) != 0 && error("Not an exact division")
@@ -680,7 +667,7 @@ _make_parent(g::T, p::NCPolyRingElem, cached::Bool) where {T} =
 
 function map_coefficients(g::T, p::NCPolyRingElem{<:NCRingElement};
                     cached::Bool = true,
-		    parent = _make_parent(g, p, cached)) where {T}
+                    parent = _make_parent(g, p, cached)) where {T}
    return _map(g, p, parent)
 end
 
