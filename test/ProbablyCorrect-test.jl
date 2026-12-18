@@ -1,7 +1,7 @@
 using Test
 
 @testset "ProbablyCorrect foundations" begin
-  add_probably_correct_func(:JustForTesting)
+  add_probably_correct_family(:JustForTesting)
   set_probably_correct_mode(true)
   set_probably_correct_mode(:JustForTesting, false)
   @test !get_probably_correct_mode(:JustForTesting)
@@ -19,7 +19,7 @@ using Test
   @test is_empty(probably_correct_steps_get())
   
   set_probably_correct_mode(:JustForTesting)
-  @test get_active_probably_correct_funcs() == [:JustForTesting]
+  @test get_active_probably_correct_families() == [:JustForTesting]
   test_func(1);
   @test is_empty(probably_correct_steps_get())
   test_func(-1);

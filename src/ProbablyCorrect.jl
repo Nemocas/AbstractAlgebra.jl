@@ -49,18 +49,18 @@
 # Global stuff for the "probably correct" prototype.
 
 # Initialization (fairly KISS):
-GLOBAL_register_of_probably_correct_families::Vector{Symbol} = Symbol[]   # see add_probably_correct_func below
+GLOBAL_register_of_probably_correct_families::Vector{Symbol} = Symbol[]   # see add_probably_correct_familiy below
 GLOBAL_active_probably_correct_families::Vector{Symbol} = Symbol[]
 
 
 @doc raw"""
-    add_probably_correct_func(family::Symbol)
+    add_probably_correct_family(family::Symbol)
 
 **EXPERIMENTAL FEATURE**
 This registers the name `family` as a name for a function family having probably correct variants.
 It would normally be called in the initialization of the package.
 """
-function add_probably_correct_func(family::Symbol)
+function add_probably_correct_family(family::Symbol)
   !(family in GLOBAL_register_of_probably_correct_families) && push!(GLOBAL_register_of_probably_correct_families, family)
   return nothing
 end
