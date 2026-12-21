@@ -325,25 +325,37 @@ ordering. Zero terms and duplicate exponents are ignored. To deal with those
 call `combine_like_terms`. The sorted polynomial is returned.
 """
 function sort_terms!(a::MPoly{T}) where {T <: RingElement}
-   N = parent(a).N
-   # The reverse order is the fastest order if already sorted
-   V = [(ntuple(i -> a.exps[i, r], Val(N)), r) for r in length(a):-1:1]
-   ord = parent(a).ord
-   if ord == :lex || ord == :deglex
-      sort!(V, lt = is_less_lex)
-   else
-      sort!(V, lt = is_less_degrevlex)
-   end
-   Rc = [a.coeffs[V[i][2]] for i in length(V):-1:1]
-   Re = zeros(UInt, N, length(V))
-   for i = 1:length(V)
-      for j = 1:N
-         Re[j, length(V) - i + 1] = V[i][1][j]
-      end
-   end
-   a.coeffs = Rc
-   a.exps = Re
-   return a
+  N = parent(a).N
+  A = a.exps
+  perm = collect(1:length(a))
+  if parent(a).ord == :degrevlex
+    sort!(perm; lt = (i, j) -> __is_less_degrevlex(A, i, j, N), rev = true)
+  else
+    sort!(perm; lt = (i, j) -> __is_less_lex(A, i, j, N), rev = true)
+  end
+  a.coeffs, a.exps = a.coeffs[perm], A[:, perm]
+  return a
+end
+
+function __is_less_lex(A::Matrix{UInt}, i::Int, j::Int, N::Int)
+  for k in N:-1:1
+    if A[k, i] != A[k, j]
+      return A[k, i] < A[k, j]
+    end
+  end
+  return false
+end
+
+function __is_less_degrevlex(A::Matrix{UInt}, i::Int, j::Int, N::Int)
+  if A[N, i] != A[N, j]
+    return A[N, i] < A[N, j]
+  end
+  for k in N-1:-1:1
+    if A[k, i] != A[k, j]
+      return A[k, i] > A[k, j]
+    end
+  end
+  return false
 end
 
 ###############################################################################
