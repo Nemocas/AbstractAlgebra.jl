@@ -390,6 +390,7 @@ export leading_coefficient
 export leading_exponent_vector
 export leading_exponent_word
 export leading_monomial
+export leading_principal_minors
 export leading_term
 export leglength
 export length
@@ -496,6 +497,7 @@ export preimage
 export preimage_map
 export prime
 export primpart
+export principal_subresultant_coefficients
 export pseudo_inv
 export pseudodivrem
 export pseudorem
@@ -580,6 +582,8 @@ export sturm_sequence
 export sub
 export sub!
 export submul!
+export subresultant_chain
+export subresultant_top_terms
 export subst
 export summands
 export supermodule
