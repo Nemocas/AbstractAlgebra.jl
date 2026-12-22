@@ -2071,6 +2071,12 @@ end
    @test_throws DomainError leading_principal_minors(zero_matrix(ZZ, 2, 3))
    @test leading_principal_minors(matrix(RealField, [2 1; 1 3])) == RealField.([2, 5])
 
+   # error terms over inexact rings must not get lost
+   S, t = power_series_ring(QQ, 20, "t")
+   for A in ([1 1; 1 O(t^2)], [1 O(t^2); 1 1], [O(t^2) O(t^3); 1 1])
+      @test precision(leading_principal_minors(matrix(S, A))[2]) == 2
+   end
+
    # The minors share no objects with the input
    for A in (matrix(ZZ, [1 0 0; 0 1 0; 0 0 0]), matrix(ZZ, [0 1 0 0 0; 1 0 0 0 0; 0 0 0 1 0; 0 0 1 0 0; 0 0 0 0 0]))
       entries = [A[i, j] for i in 1:nrows(A), j in 1:ncols(A)]

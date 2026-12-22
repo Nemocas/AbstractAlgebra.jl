@@ -3089,7 +3089,8 @@ function leading_principal_minors(A::MatElem{T}) where {T <: RingElement}
   n == 0 && return T[]
   n == 1 && return T[deepcopy(A[1, 1])]
 
-  (is_zero_row(A, 1) || is_zero_column(A, 1)) && return [zero(R) for _ in 1:n]
+  # Over inexact rings, an entry like O(p^2) is zero, but the minors must keep its error term
+  is_exact_type(T) && (is_zero_row(A, 1) || is_zero_column(A, 1)) && return [zero(R) for _ in 1:n]
 
   # Work on a Julia matrix: for matrix types storing their entries in C (e.g. Nemo's ZZMatrix and QQMatrix),
   # every read A[i, j] creates a new object, which slows down the elimination considerably, especially for
@@ -3116,15 +3117,12 @@ function __leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int)
   # The leading 1 of the characteristic polynomials and of the first column of T_A is not stored.
   chi = Vector{T}(undef, n)
   next_chi = Vector{T}(undef, n)
-  next_v = Vector{T}(undef, n - 1)
+  next_v = Vector{T}(undef, n)
   c_vec = Vector{T}(undef, n) # first column of T_A (Kerber's notation)
 
   temp = zero(R)
 
   chi[1] = -A_mat[1, 1]
-
-  # Entries of v, next_v and chi are only read or rebound, never mutated in place (v may alias A_mat).
-  # Only c_vec[k] is mutated, as accumulator of next_chi[k]; it is fresh in step k and read nowhere else.
   @inbounds for k in 2:n
     r = k - 1
 
@@ -3132,29 +3130,17 @@ function __leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int)
 
     c_vec[1] = -A_mat[k, k]
     for p in 1:r
-      # c_vec[p + 1] = -A[k, 1:r] * A[1:r, 1:r]^(p - 1) * A[1:r, k]
-      dot_val = zero(R)
-      for i in 1:r
-        aki = A_mat[k, i]
-        vi = v[i]
-        if !is_zero(aki) && !is_zero(vi)
-          dot_val = submul!(dot_val, aki, vi, temp)
-        end
-      end
-      c_vec[p + 1] = dot_val
-      p == r && break
-
-      for i in 1:r
+      # next_v = A[1:k, 1:r] * v[1:r]; its last entry gives c_vec[p + 1] = -A[k, 1:r] * A[1:r, 1:r]^(p - 1) * A[1:r, k],
+      # and the last pass needs only this one
+      for i in (p == r ? k : 1):k
         row_dot = zero(R)
         for j in 1:r
-          aij = A_mat[i, j]
-          vj = v[j]
-          if !is_zero(aij) && !is_zero(vj)
-            row_dot = addmul!(row_dot, aij, vj, temp)
-          end
+          # Do not skip zero factors: Generally not worth it and over inexact rings, this would lose error terms
+          row_dot = addmul!(row_dot, A_mat[i, j], v[j], temp)
         end
         next_v[i] = row_dot
       end
+      c_vec[p + 1] = neg!(next_v[k])
 
       v, next_v = next_v, v
     end
@@ -3163,11 +3149,7 @@ function __leading_principal_minors_berkowitz(R::Ring, A_mat::Matrix{T}, n::Int)
     for i in (k == n ? k : 1):k
       acc = i < k ? c_vec[i] + chi[i] : c_vec[k]
       for j in 1:(i - 1)
-        ci = c_vec[i - j]
-        chij = chi[j]
-        if !is_zero(ci) && !is_zero(chij)
-          acc = addmul!(acc, ci, chij, temp)
-        end
+        acc = addmul!(acc, c_vec[i - j], chi[j], temp)
       end
       next_chi[i] = acc
     end
