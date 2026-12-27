@@ -442,6 +442,17 @@ end
       r = mul!(r, f, g)
       @test isequal(r, f*g)
    end
+
+   # Reusing a series whose leading terms cancelled (issue #2690). The
+   # coefficients have to be mutable to see the problem.
+   T, = polynomial_ring(ZZ, "t")
+   R, x = laurent_series_ring(T, 6, "x")
+   r = zero(R)
+   for f in [1 + 2*x^2 + 3*x^4, -1 + x^2 + x^4, 10 + 20*x^2 + 30*x^4]
+      s = r + f
+      r = add!(r, f)
+      @test isequal(r, s)
+   end
 end
 
 @testset "Generic.LaurentSeries.adhoc_binary_ops" begin
