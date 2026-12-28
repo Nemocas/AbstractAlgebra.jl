@@ -371,11 +371,7 @@ function renormalize!(z::LaurentSeriesElem)
    elseif i != 0
       z = set_valuation!(z, zval + i*scale(z))
       for j = 1:zlen - i
-         # swap, so that no coefficient is stored twice: `add!` modifies the
-         # entries of `z.coeffs` in place, also those beyond the length
-         t = polcoeff(z, j - 1)
          z = setcoeff!(z, j - 1, polcoeff(z, j + i - 1))
-         z = setcoeff!(z, j + i - 1, t)
       end
       z = set_length!(z, zlen - i)
    end
@@ -1596,9 +1592,9 @@ end
 function fit!(c::LaurentSeriesElem{T}, n::Int) where {T <: RingElement}
    if length(c.coeffs) < n
       resize!(c.coeffs, n)
-      for i = pol_length(c) + 1:n
-         c.coeffs[i] = zero(base_ring(c))
-      end
+   end
+   for i = pol_length(c) + 1:n
+      c.coeffs[i] = zero(base_ring(c))
    end
    return nothing
 end
