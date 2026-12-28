@@ -3649,6 +3649,8 @@ end
                                   0 1 2;])
    @test hcat(B, C) == [B C]
    @test hcat(B, C, C, B) == reduce(hcat, [B, C, C, B])
+   @test hcat(B, C, C, B) == reduce(hcat, [C, C, B]; init = B)
+   @test B == reduce(hcat, typeof(B)[]; init = B)
 
    @test vcat(A, B) == matrix(R, [1 2;
                                   3 4;
@@ -3659,6 +3661,8 @@ end
 
    @test vcat(A, B) == [A; B]
    @test vcat(A, B, B, A) == reduce(vcat, [A, B, B, A])
+   @test vcat(A, B, B, A) == reduce(vcat, [B, B, A]; init = A)
+   @test A == reduce(vcat, typeof(A)[]; init = A)
 
    @test [A D; B B C] == matrix(R, [1 2 1 2 3;
                                     3 4 4 5 6;

@@ -7621,7 +7621,13 @@ function Base.vcat(A::MatElem...)
 end
 
 # this leads to an ambiguity when calling `reduce(hcat, Union{}[])`, but we don't have a better solution right now
-Base.reduce(::typeof(vcat), A::AbstractVector{<:MatElem}) = _vcat(A)
+# With `init` the matrices are concatenated behind `init`. Without the keyword
+# here, it selects the generic `reduce`, which concatenates the matrices one
+# at a time and thus copies a quadratic number of entries.
+function Base.reduce(::typeof(vcat), A::AbstractVector{<:MatElem}; init = nothing)
+  init === nothing && return _vcat(A)
+  return _vcat(vcat([init], A))
+end
 
 function _vcat(A)
   if length(A) == 0
@@ -7680,7 +7686,13 @@ function Base.hcat(A::MatElem...)
 end
 
 # this leads to an ambiguity when calling `reduce(hcat, Union{}[])`, but we don't have a better solution right now
-Base.reduce(::typeof(hcat), A::AbstractVector{<:MatElem}) = _hcat(A)
+# With `init` the matrices are concatenated behind `init`. Without the keyword
+# here, it selects the generic `reduce`, which concatenates the matrices one
+# at a time and thus copies a quadratic number of entries.
+function Base.reduce(::typeof(hcat), A::AbstractVector{<:MatElem}; init = nothing)
+  init === nothing && return _hcat(A)
+  return _hcat(vcat([init], A))
+end
 
 function _hcat(A)
   if length(A) == 0
