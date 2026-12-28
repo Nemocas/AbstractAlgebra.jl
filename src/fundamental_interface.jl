@@ -111,7 +111,7 @@ Rationals
 julia> base_ring(residue_ring(ZZ, 7)[1])
 Integers
 
-julia> S, (y, z) = universal_polynomial_ring(QQ, [:y, :z]);
+julia> S, (y, z) = universal_polynomial_ring(QQ, [:y, :z]; cached = false);
 
 julia> base_ring(S)
 Multivariate polynomial ring in 2 variables y, z
