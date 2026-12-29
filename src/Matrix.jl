@@ -7620,33 +7620,42 @@ function Base.vcat(A::MatElem...)
   return _vcat(A)
 end
 
-# this leads to an ambiguity when calling `reduce(hcat, Union{}[])`, but we don't have a better solution right now
-# With `init` the matrices are concatenated behind `init`. Without the keyword
-# here, it selects the generic `reduce`, which concatenates the matrices one
-# at a time and thus copies a quadratic number of entries.
-function Base.reduce(::typeof(vcat), A::AbstractVector{<:MatElem}; init = nothing)
-  init === nothing && return _vcat(A)
-  return _vcat(vcat([init], A))
+# Concatenate all blocks at once to avoid quadratic copying with init.
+# Leave dimensional reductions to Base so they retain the reduced axes.
+# As before, reduce(hcat, Union{}[]) is ambiguous with Base.
+function Base.reduce(op::Union{typeof(hcat), typeof(vcat)}, A::AbstractVector{<:MatElem}; dims = :, kwargs...)
+  if dims isa Colon
+    f = op === hcat ? _hcat : _vcat
+    isempty(kwargs) && return f(A)
+    init = get(kwargs, :init, nothing)
+    if init isa eltype(A) && length(kwargs) == 1
+      return f(A; init)
+    end
+  end
+  return mapreduce(identity, op, A; dims, kwargs...)
 end
 
-function _vcat(A)
-  if length(A) == 0
+function _vcat(A; init = nothing)
+  if isempty(A)
+    init !== nothing && return init
     error("Number of matrices to concatenate must be positive")
   end
 
-  if any(x -> ncols(x) != ncols(A[1]), A)
+  blocks = init === nothing ? A : Iterators.flatten(((init,), A))
+  B = first(blocks)
+  if any(x -> ncols(x) != ncols(B), A)
     error("Matrices must have the same number of columns")
   end
 
-  if any(x -> base_ring(x) !== base_ring(A[1]), A)
+  if any(x -> base_ring(x) !== base_ring(B), A)
     error("Matrices must have the same base ring")
   end
 
-  M = similar(A[1], sum(nrows, A), ncols(A[1]))
+  M = similar(B, sum(nrows, blocks), ncols(B))
   i = 1
-  for j in 1:length(A)
-    M[i:i + nrows(A[j]) - 1, :] = A[j]
-    i += nrows(A[j])
+  for N in blocks
+    M[i:i + nrows(N) - 1, :] = N
+    i += nrows(N)
   end
   return M
 end
@@ -7685,33 +7694,27 @@ function Base.hcat(A::MatElem...)
   return _hcat(A)
 end
 
-# this leads to an ambiguity when calling `reduce(hcat, Union{}[])`, but we don't have a better solution right now
-# With `init` the matrices are concatenated behind `init`. Without the keyword
-# here, it selects the generic `reduce`, which concatenates the matrices one
-# at a time and thus copies a quadratic number of entries.
-function Base.reduce(::typeof(hcat), A::AbstractVector{<:MatElem}; init = nothing)
-  init === nothing && return _hcat(A)
-  return _hcat(vcat([init], A))
-end
-
-function _hcat(A)
-  if length(A) == 0
+function _hcat(A; init = nothing)
+  if isempty(A)
+    init !== nothing && return init
     error("Number of matrices to concatenate must be positive")
   end
 
-  if any(x -> nrows(x) != nrows(A[1]), A)
+  blocks = init === nothing ? A : Iterators.flatten(((init,), A))
+  B = first(blocks)
+  if any(x -> nrows(x) != nrows(B), A)
     error("Matrices must have the same number of rows")
   end
 
-  if any(x -> base_ring(x) !== base_ring(A[1]), A)
+  if any(x -> base_ring(x) !== base_ring(B), A)
     error("Matrices must have the same base ring")
   end
 
-  M = similar(A[1], nrows(A[1]), sum(ncols, A))
+  M = similar(B, nrows(B), sum(ncols, blocks))
   i = 1
-  for j in 1:length(A)
-    M[:, i:i + ncols(A[j]) - 1] = A[j]
-    i += ncols(A[j])
+  for N in blocks
+    M[:, i:i + ncols(N) - 1] = N
+    i += ncols(N)
   end
   return M
 end
