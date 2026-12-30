@@ -1797,6 +1797,26 @@ end
 end
 
 @testset "Generic.Poly.evaluation" begin
+   # Small same-parent and promoted evaluations, including a finite field extension.
+   R, x = polynomial_ring(GF(3), "x")
+   L, = residue_field(R, x^2 + 1)
+   b = L(x)
+   f = 2*x^2 + x + 2
+   @test AbstractAlgebra.evaluate_horner(x + 1, b) == b + 1
+   @test AbstractAlgebra.evaluate_horner(f, b) == b
+   @test parent(AbstractAlgebra.evaluate_horner(f, b)) === L
+   @test AbstractAlgebra.evaluate_horner(zero(R), b) == zero(L)
+   @test AbstractAlgebra.evaluate_horner(R(2), b) == L(2)
+   @test AbstractAlgebra.evaluate_horner(f, GF(3)(2)) == GF(3)(0)
+   @test f == 2*x^2 + x + 2
+   @test b == L(x)
+
+   R, x = polynomial_ring(ZZ, "x")
+   @test AbstractAlgebra.evaluate_horner(x^2 + 2*x + 3, QQ(1, 2)) == QQ(17, 4)
+   S, y = polynomial_ring(QQ, "y")
+   @test AbstractAlgebra.evaluate_horner(x^2 + 2*x + 3, y) == y^2 + 2*y + 3
+   @test AbstractAlgebra.evaluate_horner(y^2 + QQ(1, 2)*y, ZZ(2)) == QQ(5)
+
    # Exact ring
    R, x = polynomial_ring(ZZ, "x")
 
