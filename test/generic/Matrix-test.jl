@@ -3660,6 +3660,23 @@ end
    @test vcat(A, B) == [A; B]
    @test vcat(A, B, B, A) == reduce(vcat, [A, B, B, A])
 
+   # Full reductions prepend init, while dims = 1 retains the vector axis.
+   @test hcat(B, C, C, B) == reduce(hcat, [C, C, B]; init = B)
+   @test vcat(A, B, B, A) == reduce(vcat, [B, B, A]; init = A)
+   @test reduce(hcat, typeof(B)[]; init = B) === B
+   @test reduce(vcat, typeof(A)[]; init = A) === A
+   hinit = zero_matrix(R, nrows(B), 0)
+   vinit = zero_matrix(R, 0, ncols(A))
+   @test reduce(hcat, [B, C]; dims = :, init = hinit) == hcat(B, C)
+   @test reduce(vcat, [A, B]; dims = :, init = vinit) == vcat(A, B)
+   @test reduce(hcat, [B, C]; dims = 1, init = hinit) == [hcat(B, C)]
+   @test reduce(vcat, [A, B]; dims = 1, init = vinit) == [vcat(A, B)]
+   @test_throws ErrorException reduce(hcat, [B]; init = A)
+   @test_throws ErrorException reduce(vcat, [B]; init = C)
+   S, y = polynomial_ring(ZZ, "y")
+   @test_throws ErrorException reduce(hcat, [B]; init = zero_matrix(S, nrows(B), 0))
+   @test_throws ErrorException reduce(vcat, [B]; init = zero_matrix(S, 0, ncols(B)))
+
    @test [A D; B B C] == matrix(R, [1 2 1 2 3;
                                     3 4 4 5 6;
                                     1 2 1 2 0;
