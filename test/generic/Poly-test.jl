@@ -200,45 +200,6 @@ end
    test_rand(T, -1:4)
 end
 
-@testset "Generic.Poly.similar" begin
-   R, x = polynomial_ring(ZZ, "x")
-
-   for iters = 1:10
-      f = rand(R, 0:10, -10:10)
-
-      g = similar(f, QQ, "y")
-      h = similar(f, "y")
-      k = similar(f)
-
-      @test isa(g, PolyRingElem)
-      @test isa(h, PolyRingElem)
-      @test isa(k, PolyRingElem)
-
-      @test base_ring(g) === QQ
-
-      @test parent(g).S == :y
-      @test parent(h).S == :y
-
-      @test length(g) == 0
-      @test length(h) == 0
-      @test length(k) == 0
-
-      @test parent(g) !== parent(f)
-      @test parent(h) !== parent(f)
-      @test parent(k) === parent(f)
-
-      p = similar(f, cached=false)
-      q = similar(f, "z", cached=false)
-      r = similar(f, "z", cached=false)
-      s = similar(f)
-      t = similar(f)
-
-      @test parent(p) === parent(f)
-      @test parent(q) !== parent(r)
-      @test parent(s) === parent(t)
-   end
-end
-
 @testset "Generic.Poly.polynomial" begin
    f = polynomial(ZZ, [1, 2, 3], "y")
 
@@ -271,43 +232,6 @@ end
 
    @test length(p) == 0
    @test length(q) == 0
-end
-
-@testset "Generic.Poly.zero" begin
-   R, x = polynomial_ring(ZZ, "x")
-
-   f = rand(R, 0:10, -10:10)
-
-   g = zero(f, QQ, "y")
-   h = zero(f, "y")
-   k = zero(f)
-
-   @test isa(g, PolyRingElem)
-   @test isa(h, PolyRingElem)
-   @test isa(k, PolyRingElem)
-
-   @test length(g) == 0
-   @test length(h) == 0
-   @test length(k) == 0
-
-   @test base_ring(g) === QQ
-
-   @test parent(g).S == :y
-   @test parent(h).S == :y
-
-   @test parent(g) !== parent(f)
-   @test parent(h) !== parent(f)
-   @test parent(k) === parent(f)
-
-   p = zero(f, cached=false)
-   q = zero(f, "z", cached=false)
-   r = zero(f, "z", cached=false)
-   s = zero(f)
-   t = zero(f)
-
-   @test parent(p) === parent(f)
-   @test parent(q) !== parent(r)
-   @test parent(s) === parent(t)
 end
 
 @testset "Generic.Poly.manipulation" begin

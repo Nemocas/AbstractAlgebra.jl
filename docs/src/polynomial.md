@@ -166,50 +166,6 @@ julia> f = polynomial(ZZ, [1, 2, 3], :y)
 3*y^2 + 2*y + 1
 ```
 
-## Similar and zero
-
-Another way of constructing polynomials is to construct one similar to an
-existing polynomial using either similar or zero.
-
-```julia
-similar(x::MyPoly{T}, R::Ring=base_ring(x)) where T <: RingElem
-zero(x::MyPoly{T}, R::Ring=base_ring(x)) where T <: RingElem
-```
-
-Construct the zero polynomial with the same variable as the given polynomial
-with coefficients in the given ring. Both functions behave the same way for
-polynomials.
-
-```julia
-similar(x::MyPoly{T}, R::Ring, var::VarName=var(parent(x))) where T <: RingElem
-similar(x::MyPoly{T}, var::VarName=var(parent(x))) where T <: RingElem
-zero(x::MyPoly{T}, R::Ring, var::VarName=var(parent(x))) where T <: RingElem
-zero(x::MyPoly{T}, var::VarName=var(parent(x))) where T <: RingElem
-```
-
-Construct the zero polynomial with the given variable and coefficients in the
-given ring, if specified, and in the coefficient ring of the given polynomial
-otherwise.
-
-**Examples**
-
-```jldoctest
-julia> R, x = polynomial_ring(ZZ, :x)
-(Univariate polynomial ring in x over integers, x)
-
-julia> f = 1 + 2x + 3x^2
-3*x^2 + 2*x + 1
-
-julia> g = similar(f)
-0
-
-julia> h = similar(f, QQ)
-0
-
-julia> k = similar(f, QQ, :y)
-0
-```
-
 ## Functions for types and parents of polynomial rings
 
 ```julia
