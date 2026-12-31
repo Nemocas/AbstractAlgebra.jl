@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Real field
 
 AbstractAlgebra.jl provides a module, implemented in `src/julia/Float.jl` for

@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Matrix implementation
 
 This page gives an overview of how matrices are implemented in

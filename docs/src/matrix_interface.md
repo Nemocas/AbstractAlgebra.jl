@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Matrix interface
 
 This page describes the interface that a matrix implementation must satisfy in

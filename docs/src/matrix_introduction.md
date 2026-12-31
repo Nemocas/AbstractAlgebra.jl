@@ -1,8 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
 # Introduction
 
 AbstractAlgebra provides exact linear algebra over a wide range of rings,

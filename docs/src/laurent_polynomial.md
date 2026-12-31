@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Generic Laurent polynomials
 
 Laurent polynomials are similar to polynomials but can have terms of negative degrees,

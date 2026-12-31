@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # [Manipulating matrices](@id matrix_manipulation)
 
 This page describes functions for modifying or rearranging matrices.

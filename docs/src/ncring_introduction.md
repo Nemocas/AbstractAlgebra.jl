@@ -1,8 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
 # Introduction
 
 Noncommutative rings work mostly like the commutative rings described in

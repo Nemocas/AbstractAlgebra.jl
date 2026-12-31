@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Univariate polynomial functionality
 
 AbstractAlgebra.jl provides a module, implemented in `src/Poly.jl` for

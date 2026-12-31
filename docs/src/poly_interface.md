@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Univariate Polynomial Ring Interface
 
 Univariate polynomial rings are supported in AbstractAlgebra, and in addition to the

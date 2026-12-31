@@ -46,7 +46,7 @@ If you have changed any `jldoctest` code blocks, in docstrings or in
 - Once per checkout, set up the documentation environment:
   `julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'`.
 - To run all doctests:
-  `julia --project=docs -e 'using Documenter, AbstractAlgebra; DocMeta.setdocmeta!(AbstractAlgebra, :DocTestSetup, AbstractAlgebra.doctestsetup(); recursive = true); doctest(AbstractAlgebra)'`.
+  `julia --project=docs -e 'using Documenter, AbstractAlgebra; DocMeta.setdocmeta!(AbstractAlgebra, :DocTestSetup, AbstractAlgebra.doctestsetup(); recursive = true); doctest(AbstractAlgebra; meta = AbstractAlgebra.docmeta())'`.
   Pass `manual = false` to `doctest` to skip the pages in `docs/src/`; there
   is no finer subset.
 - To update the expected output, pass `fix = true` to `doctest`, then review

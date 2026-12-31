@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Rational field
 
 AbstractAlgebra.jl provides a module, implemented in `src/julia/Rational.jl` for

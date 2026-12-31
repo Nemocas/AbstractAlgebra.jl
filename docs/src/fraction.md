@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Generic fraction fields
 
 AbstractAlgebra.jl provides a module, implemented in `src/Fraction.jl` for

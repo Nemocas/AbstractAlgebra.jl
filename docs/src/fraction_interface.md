@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Fraction Field Interface
 
 Fraction fields are supported in AbstractAlgebra.jl, at least for gcd domains.

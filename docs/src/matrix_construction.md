@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # [Constructing Matrices](@id matrix_construction)
 
 There are several functions for creating matrices -- in each case you need to indicate the

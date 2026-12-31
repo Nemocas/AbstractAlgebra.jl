@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Ideal Interface
 
 AbstractAlgebra.jl generic code makes use of a standardised set of functions which it

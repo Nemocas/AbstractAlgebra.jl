@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Multivariate Puiseux polynomials
 
 A Puiseux polynomial over a field $K$ is a finite sum of terms

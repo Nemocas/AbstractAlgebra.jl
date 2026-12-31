@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Euclidean Ring Interface
 
 If a ring provides a meaningful Euclidean structure such that a useful Euclidean

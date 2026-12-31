@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Generic Puiseux series
 
 AbstractAlgebra.jl allows the creation of Puiseux series over any computable commutative

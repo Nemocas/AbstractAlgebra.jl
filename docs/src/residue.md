@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Generic residue rings
 
 AbstractAlgebra.jl provides modules, implemented in `src/Residue.jl` and

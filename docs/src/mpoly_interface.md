@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # Multivariate Polynomial Ring Interface
 
 Multivariate polynomial rings are supported in AbstractAlgebra.jl, and in addition to

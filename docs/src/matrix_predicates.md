@@ -1,9 +1,3 @@
-```@meta
-CurrentModule = AbstractAlgebra
-CollapsedDocStrings = true
-DocTestSetup = AbstractAlgebra.doctestsetup()
-```
-
 # [Matrix predicates](@id matrix_predicates)
 
 This page collects predicates, i.e. functions returning `true` or `false`,
