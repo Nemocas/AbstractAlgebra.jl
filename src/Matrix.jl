@@ -1067,9 +1067,16 @@ function Base.show(io::IO, ::MIME"text/plain", a::MatrixElem{T}) where T <: NCRi
       return
    end
 
+   zero_dots = is_zero_dots_allowed()
+   function entry(i, j)
+      isassigned(a, i, j) || return Base.undef_ref_str
+      zero_dots && is_zero_entry(a, i, j) && return "."
+      return a[i, j]
+   end
+
    # preprint each element to know the widths so as to align the columns
-   strings = String[sprint(print, isassigned(a, i, j) ? a[i, j] : Base.undef_ref_str,
-                           context = :compact => true) for i=1:r, j=1:c]
+   strings = String[sprint(print, entry(i, j), context = :compact => true)
+                    for i=1:r, j=1:c]
    maxs = maximum(length, strings, dims=1)
 
    for i = 1:r

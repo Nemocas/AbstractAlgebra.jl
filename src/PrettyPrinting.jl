@@ -31,6 +31,7 @@ export Indent
 export Lowercase
 export LowercaseOff
 export allow_unicode
+export allow_zero_dots
 export canonicalize
 export expr_to_latex_string
 export expr_to_string
@@ -45,6 +46,7 @@ export is_syntactic_one
 export is_syntactic_zero
 export is_terse
 export is_unicode_allowed
+export is_zero_dots_allowed
 export obj_to_latex_string
 export obj_to_string
 export obj_to_string_wrt_times
@@ -59,6 +61,7 @@ export show_obj
 export show_via_expressify
 export terse
 export with_unicode
+export with_zero_dots
 
 
 # printing is done with respect to the following precedences
@@ -1881,25 +1884,95 @@ end
 
 ################################################################################
 #
+#  Printing zero matrix entries as dots
+#
+################################################################################
+
+const ALLOW_ZERO_DOTS_OVERRIDE_VALUE = Ref{Union{Bool,Nothing}}(nothing)
+
+@doc """
+    allow_zero_dots(allowed::Bool; temporary::Bool=false) -> Bool
+
+Set whether zero entries of matrices are printed as `.` and return the
+previous value.
+If `temporary` is `true`, then the change is only active for the current worker and session.
+Otherwise, the change is permanently saved in the preferences.
+A permanent change will always override a temporary change.
+
+This function may behave arbitrarily if called from within the scope of a
+`with_zero_dots` do-block.
+
+See also [`is_zero_dots_allowed`](@ref) and [`with_zero_dots`](@ref).
+"""
+function allow_zero_dots(allowed::Bool; temporary::Bool=false)
+   old_allowed = is_zero_dots_allowed()
+   if temporary
+      ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = allowed
+   else
+      @set_preferences!("zero_dots" => allowed)
+      ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = nothing
+   end
+   return old_allowed
+end
+
+@doc """
+    is_zero_dots_allowed() -> Bool
+
+Return whether zero entries of matrices are printed as `.`.
+
+See also [`allow_zero_dots`](@ref) and [`with_zero_dots`](@ref).
+"""
+function is_zero_dots_allowed()
+   override = ALLOW_ZERO_DOTS_OVERRIDE_VALUE[]
+   !isnothing(override) && return override
+   return @load_preference("zero_dots", default = false)::Bool
+end
+
+@doc """
+    with_zero_dots(f::Function, allowed::Bool=true)
+
+Temporarily set whether zero entries of matrices are printed as `.`
+during the execution of `f`.
+
+See also [`allow_zero_dots`](@ref) and [`is_zero_dots_allowed`](@ref).
+"""
+function with_zero_dots(f::Function, allowed::Bool=true)
+   previous = ALLOW_ZERO_DOTS_OVERRIDE_VALUE[]
+   ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = allowed
+   try
+      f()
+   finally
+      @assert ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] == allowed
+      ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = previous
+   end
+end
+
+################################################################################
+#
 #  Printing defaults for doctests
 #
 ################################################################################
 
 # Overrides in effect before each doctest, restored after it
-const DOCTEST_SAVED_OVERRIDES = Union{Bool,Nothing}[]
+const DOCTEST_SAVED_OVERRIDES =
+   @NamedTuple{unicode::Union{Bool,Nothing}, zero_dots::Union{Bool,Nothing}}[]
 
 # Doctest output must not depend on the user's printing preferences, so the
 # doctest setup forces the defaults and the teardown restores the user's
 # settings. Called from `AbstractAlgebra.doctestsetup()` and
 # `AbstractAlgebra.doctestteardown()`.
 function doctest_printing_setup()
-   push!(DOCTEST_SAVED_OVERRIDES, ALLOW_UNICODE_OVERRIDE_VALUE[])
+   push!(DOCTEST_SAVED_OVERRIDES, (unicode = ALLOW_UNICODE_OVERRIDE_VALUE[],
+                                   zero_dots = ALLOW_ZERO_DOTS_OVERRIDE_VALUE[]))
    ALLOW_UNICODE_OVERRIDE_VALUE[] = false
+   ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = false
    return nothing
 end
 
 function doctest_printing_teardown()
-   ALLOW_UNICODE_OVERRIDE_VALUE[] = pop!(DOCTEST_SAVED_OVERRIDES)
+   saved = pop!(DOCTEST_SAVED_OVERRIDES)
+   ALLOW_UNICODE_OVERRIDE_VALUE[] = saved.unicode
+   ALLOW_ZERO_DOTS_OVERRIDE_VALUE[] = saved.zero_dots
    return nothing
 end
 
