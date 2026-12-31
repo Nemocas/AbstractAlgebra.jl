@@ -6,16 +6,11 @@ DocTestSetup = AbstractAlgebra.doctestsetup()
 
 # Miscellaneous
 
-## Printing options
+## Notebook display
 
-AbstractAlgebra supports printing to LaTeX using the MIME type "text/latex". To
-enable LaTeX rendering in Jupyter notebooks and query for the current state,
-use the following functions:
-
-```@docs
-set_html_as_latex
-get_html_as_latex
-```
+JupyterLab and Pluto automatically typeset AbstractAlgebra results that support
+LaTeX. For example, the fraction displayed as `(x + 1)//y` in the Julia REPL
+appears as $\frac{x + 1}{y}$ in a notebook.
 
 ## Updating the type diagrams
 

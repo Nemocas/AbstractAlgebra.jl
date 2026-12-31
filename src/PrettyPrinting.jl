@@ -111,21 +111,32 @@ function obj_to_string_wrt_times(@nospecialize(obj); context = nothing)
    return String(take!(io))
 end
 
+@doc raw"""
+    obj_to_latex_string(obj; context = nothing)
+
+Return the LaTeX code for `obj` without the surrounding dollar signs.
+Use this to insert `obj` into a larger formula. To include the dollar signs,
+use `repr("text/latex", obj)`.
+"""
 function obj_to_latex_string(@nospecialize(obj); context = nothing)
    return sprint(show_via_expressify, MIME("text/latex"), obj, context = context)
 end
 
-function Base.showable(mi::MIME"text/latex", x::Union{RingElem, NCRingElem, MatElem})
-    return !AbstractAlgebra.is_ijulia_inited()
+# A standalone MIME representation needs math delimiters for JupyterLab.
+function _show_latex(io::IO, @nospecialize(obj))
+   if get(io, :limit, false) && !haskey(io, :size_limit)
+      io = IOContext(io, :size_limit => 1000)
+   end
+   print(io, '$')
+   show_via_expressify(io, MIME"text/latex"(), obj)
+   print(io, '$')
 end
 
 function Base.show(io::IO, mi::MIME"text/latex", x::Union{RingElem, NCRingElem, MatElem})
-   show_via_expressify(io, mi, x)
+   _show_latex(io, x)
 end
 
-function Base.showable(mi::MIME"text/html", x::Union{RingElem, NCRingElem, MatElem})
-   return !AbstractAlgebra.is_ijulia_inited() || AbstractAlgebra.get_html_as_latex()
-end
+Base.showable(::MIME"text/html", ::Union{RingElem, NCRingElem, MatElem}) = false
 
 function Base.show(io::IO, mi::MIME"text/html", x::Union{RingElem, NCRingElem, MatElem})
    if AbstractAlgebra.get_html_as_latex()
@@ -176,9 +187,7 @@ function show_obj(io::IO, mi::MIME"text/html", obj)
       show_obj(io, MIME("text/latex"), obj)
       print(io, "\$")
    else
-      #print(io, "<font face=\"mono\">")
       show_obj(io, MIME("text/plain"), obj)
-      #print(io, "</font>")
    end
 end
 
@@ -242,31 +251,6 @@ end
 # Rationale: when neither Base.show nor AA.expressify is defined for T, then,
 # since expressify calls Base.show for backward compatibility, a definition of
 # Base.show in terms of expressify would give a stack overflow.
-#
-# We have to be careful for jupyter. When jupyter prints an object x through
-# IJulia.jl, it collects sprint(show, m, x) for all m in
-# [ "text/plain", "text/html", "text/latex" ... ]
-# and then picks one according to some precedence. If there is a string for
-# either "text/html" or "text/latex", it will *not* use "text/plain". But
-# "text/plain" is the only thing which will trigger rendering using a monospace
-# font (hence it will look like "code"). This explains why all julia base
-# objects are printed using monospace: none of these objects has print methods
-# for text/html or text/latex.
-#
-# The challenge for us is that we always want to define text/latex and
-# text/html methods for sprint and friends. This has the disadvantage that if
-# get_html_as_latex() == false, then our objects will print their ordinary
-# string presentation, but since it is coming from text/html, it will be
-# rendered using the "normal" font.
-#
-# Thus, when IJulia is initialized we make `showable` return false for
-# text/latex (always) and text/html (unless get_html_as_latex()), so IJulia
-# falls back to text/plain.
-#
-# The IJulia state is queried via AbstractAlgebra.is_ijulia_inited(); by
-# default this is false, and the IJulia extension installs the real check.
-#
-# Super easy!
 
 @doc raw"""
     @enable_all_show_via_expressify(T)
@@ -284,17 +268,11 @@ macro enable_all_show_via_expressify(T)
        AbstractAlgebra.show_via_expressify(io, mi, x)
     end
 
-    function Base.showable(mi::MIME"text/latex", x::$(esc(T)))
-       return !AbstractAlgebra.is_ijulia_inited()
-     end
-
     function Base.show(io::IO, mi::MIME"text/latex", x::$(esc(T)))
-       return AbstractAlgebra.show_via_expressify(io, mi, x)
+       return _show_latex(io, x)
     end
 
-    function Base.showable(mi::MIME"text/html", x::$(esc(T)))
-       return !AbstractAlgebra.is_ijulia_inited() || AbstractAlgebra.get_html_as_latex()
-    end
+    Base.showable(::MIME"text/html", ::$(esc(T))) = false
 
     function Base.show(io::IO, mi::MIME"text/html", x::$(esc(T)))
        return AbstractAlgebra.show_via_expressify(io, mi, x)
