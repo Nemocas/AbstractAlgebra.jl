@@ -319,8 +319,21 @@ end
 
 
 @testset "PrettyPrinting: Unicode preferences" begin
-  # TODO
-
+  # doctests print with the defaults, whatever the user preference, and
+  # restore it afterwards; evaluated as Documenter does
+  function run_doctest_hook(sandbox, ex)
+    Meta.isexpr(ex, :block) && (ex = Expr(:toplevel, ex.args...))
+    Core.eval(sandbox, ex)
+  end
+  current_module = AbstractAlgebra.get_current_module()
+  sandbox = Module()
+  with_unicode(true) do
+    run_doctest_hook(sandbox, AbstractAlgebra.doctestsetup())
+    @test !is_unicode_allowed()
+    run_doctest_hook(sandbox, AbstractAlgebra.doctestteardown())
+    @test is_unicode_allowed()
+  end
+  AbstractAlgebra.set_current_module(current_module)
 end
 
 @testset "PrettyPrinting: Three print modes" begin
