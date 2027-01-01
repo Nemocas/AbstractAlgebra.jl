@@ -2450,7 +2450,9 @@ function evaluate_horner(a::PolyRingElem, b)
       i -= 1
       z = z * b
       # TODO: change to mul!(z, z, b) once Nemo & Hecke require AA 0.45
-      z = add!(z, z, coeff(a, i - 1))
+      c = coeff(a, i - 1)
+      # In-place addition requires the accumulator and coefficient to have the same parent.
+      z = parent(z) === parent(c) ? add!(z, z, c) : z + c
    end
    return z
 end
